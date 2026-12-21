@@ -2,9 +2,66 @@
 
 SemesterFlow AI is an intelligent academic execution and recovery agent for university students across institutions and majors. It aims to save planning time, show when coursework exceeds available hours, and help students recover when life interrupts their plans.
 
-**Status** — [Phase 0 planning](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) is complete. The product, tests and integrations described here are proposed. No application is available to run. Phase 1 requires separate approval.
+**Status** — [Phase 0 planning](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) is complete. Phase 1 provides a local connection check. Academic features and integrations below are planned. See [verification status](PLANS.md) before marking the phase complete.
 
 [Project repository on GitHub](https://github.com/BirGeb23/SemesterFlow-AI)
+
+## Run the foundation locally
+
+Use Node 24 LTS (see `.nvmrc`), npm 11, Python 3.13 and uv. The tested versions are Node 24.24.0, npm 11.21.3, Python 3.13.5 and uv 0.11.8. No accounts, database or provider keys are required. The first install needs network access.
+
+Run commands from the repository root in a POSIX shell. Select Node 24 with your version manager. If this checkout already has the project-local Node archive extracted under `.tools/node`, use `export PATH="$PWD/.tools/node/bin:$PATH"` in each frontend terminal instead. Keep the system Node installation unchanged.
+
+**Terminal 1** — install the locked backend and start the API.
+
+```sh
+cd backend
+uv sync --frozen
+uv run --frozen uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000
+```
+
+**Terminal 2** — verify the API, install the locked frontend and start Next.js.
+
+```sh
+curl -i http://127.0.0.1:8000/api/v1/health
+node -v
+cd frontend
+npm ci --engine-strict
+npm run dev:poll
+```
+
+Expect HTTP 200 and `{"status":"ok","service":"semesterflow-api"}`. Open [localhost:3000](http://localhost:3000). **Connected** confirms the browser received the expected API response. Stop FastAPI with Ctrl+C and select **Check again**. Restart FastAPI and select **Retry**. Use Ctrl+C in both terminals when done. For API exploration, open [FastAPI docs](http://127.0.0.1:8000/docs).
+
+### Settings and troubleshooting
+
+- Defaults work without environment files. For local overrides, copy each application's `.env.example` to a new `backend/.env` or `frontend/.env.local` in the corresponding directory. Leave existing local files intact. Keep real secrets out of templates, Git, logs and public variables.
+- `NEXT_PUBLIC_API_BASE_URL` is bundled into the client. Use a public HTTP(S) address ending in `/api/v1`. Restart development or rebuild after changing it. The browser times out after five seconds.
+- `APP_ENV` accepts development, test or production. `CORS_ALLOWED_ORIGINS` is a JSON array of explicit frontend origins. Production requires HTTPS origins. The local default permits `http://localhost:3000`. Opening the page at a different hostname can cause a browser error even if curl succeeds.
+- Free ports 3000 and 8000 before starting. For file watcher errors, use `npm run dev:poll` (Webpack polling). On systems with native file events, `npm run dev` selects Turbopack. For a production build, run `npm run build` followed by `npm run start`.
+- Node 25 falls outside the pinned toolchain. ESLint 9 is deprecated but required by the current React lint plugin. Revisit when the plugin supports ESLint 10. Avoid forced peer overrides.
+
+### Quality checks
+
+Stop local servers first. From the repository root, with Node 24 selected, run the following commands.
+
+```sh
+cd backend
+uv lock --check
+uv run --frozen ruff check .
+uv run --frozen ruff format --check .
+uv run --frozen mypy app tests
+uv run --frozen pytest -q
+cd ../frontend
+npm run lint
+npm run format:check
+npm run typecheck
+npm test
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/../.tools/browsers"
+npx playwright install chromium --only-shell
+npm run test:e2e
+```
+
+The end-to-end command builds the local production frontend and starts both servers. It checks the HTTP contract, browser connection, keyboard recheck, mobile failure and retry. If the OS denies Chromium startup, run the suite in a permitted local environment without changing security settings. To exercise just the HTTP contract run `npm run test:e2e -- --grep 'local servers'`. This subset leaves browser verification pending.
 
 ## Academic Recovery Mode
 

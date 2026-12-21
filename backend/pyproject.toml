@@ -1,0 +1,28 @@
+[project]
+name = "semesterflow-api"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi>=0.168.3,<0.169",
+    "pydantic>=2.14.4,<3",
+    "pydantic-settings>=2.12,<3",
+    "uvicorn>=0.58,<0.59",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1,<0.29",
+    "mypy>=2.5,<3",
+    "pytest>=9.2,<10",
+    "ruff>=0.17.8,<0.18",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+strict = true

@@ -1,0 +1,137 @@
+# SemesterFlow AI delivery plan
+
+**Current phase** — Phase 0 documentation, awaiting project owner review. Phase 1 has not started. Every phase requires separate approval. Routine Git and GitHub work within approved scope follows AGENTS.md. This roadmap alone authorizes no implementation, installations, service configuration or deployment.
+
+[Project overview](README.md) · [Engineering rules](AGENTS.md) · [Architecture](docs/architecture.md) · [Acceptance requirements](docs/requirements.md)
+
+## Delivery strategy
+
+Build the manual academic workflow and deterministic engine first so Academic Recovery Mode can be tested independently of Gemini. Then add student-verified extraction, task decomposition and agent functions. The seven core capabilities reach feature completion at Phase 8. Phase 9 reserves an optional post-MVP integration. Phase 10 hardening can follow Phase 8 directly and is required before a release recommendation.
+
+### Demonstrable milestones
+
+| Phase | Demonstration |
+| --- | --- |
+| 1 | The local web interface displays the API health response. |
+| 3 | A student saves coursework and records partial progress. |
+| 4 | The first useful schedule survives activation and reload. |
+| 5 | A student sees why competing deadlines exceed shared capacity. |
+| 6 | Academic Recovery Mode restores a disrupted plan without Gemini. |
+| 8 | All seven AI-assisted MVP workflows run together. |
+| 10 | A release candidate passes the agreed readiness checks. |
+
+Develop locally without mandatory paid services. Use local PostgreSQL, synthetic identities and scripted provider responses. Add Alembic migrations and persistence tests only when a feature needs its tables. Phase 2 introduces users and preferences, Phase 3 records, constraints and logs, Phase 4 versions and sessions, Phase 6 recovery events, Phase 7 imports and proposals, and optional Phase 9 calendar tables. Migrate a clean database and upgrade the preceding schema with synthetic records preserved.
+
+## Phase 0 — Planning
+
+**Scope** — Only AGENTS.md, PLANS.md, README.md, docs/architecture.md and docs/requirements.md.
+
+| Acceptance criterion | Verification |
+| --- | --- |
+| Architecture and component responsibilities defined | Inspect the module table, calculation boundaries, agent loop and approval flow. |
+| MVP and deferred features explicit | Check all seven core capabilities, Academic Recovery Mode emphasis and deferred calendar, LMS and advanced personalization. |
+| Database entities and relationships proposed | Review ownership, task dependencies, independent work logs, version history and optional provider links. |
+| API conventions established | Check versioning, methods, identity, errors, validation, pagination, concurrency and retries. |
+| Security and privacy documented | Review untrusted input, secret handling, isolation, minimal collection, protected time and explicit approvals. |
+| Measurable phase gates and evaluation methods present | Verify every phase has automated checks and pass conditions. Check planning time, recovery time, extraction, feasibility, satisfaction and repeat use. |
+| Documentation-only scope preserved | Inspect workspace contents against the starting inventory. No implementation, installations, service configuration, history rewrites or deployment. |
+
+**Automated check** — Run read-only checks for exactly five new nonempty Markdown documents, valid relative links, unique requirement definitions, resolved roadmap references and all eleven phase headings. Manually review cross-document meaning. Pass with zero missing documents, broken links, missing references or discrepancies left unresolved.
+
+## Phase 1 — Foundation
+
+**Depends on** Phase 0 review and explicit approval. The checkout was reconciled with the existing MIT-licensed repository. Recheck branch and upstream guidance before scaffolding.
+
+- [ ] Establish frontend and backend tooling, typed API health response, separate local, test and production settings, ignored secret files, placeholder configuration and reproducible local setup instructions.
+- [ ] Run type checking, linting, Pytest health tests, Vitest rendering tests, a Playwright web-to-API smoke test and configuration and secret checks (NFR-SECRET-01, NFR-ENV-01).
+
+**Pass** — Clean setup starts both applications, health returns HTTP 200 with the expected schema, the UI displays the result, and all checks pass with zero detected credential exposure.
+
+## Phase 2 — Identity and storage
+
+**Depends on** Phase 1. Finalize the Firebase exchange before Phase 2. Prefer server-managed sessions with provider credentials kept server-side. Approve retention and deletion policies before any real student data is stored.
+
+- [ ] Add PostgreSQL migrations, verified identity mapping, owner-scoped repositories, profile and preferences.
+- [ ] Run migration tests against an empty disposable PostgreSQL database, mocked authentication tests and two-user isolation tests (FR-PROFILE-01, NFR-AUTH-01, NFR-SESSION-01, NFR-DATA-01).
+
+**Pass** — Clean migration succeeds, preferences persist, all invalid sessions fail and no cross-user read or write succeeds.
+
+## Phase 3 — Academic records and availability
+
+**Depends on** Phase 2.
+
+- [ ] Implement terms, courses, assignments, editable estimates, subtasks, work logs, availability and protected time.
+- [ ] Run API persistence tests, Vitest form checks and Playwright manual entry through partial completion (FR-COURSE-01, FR-WORK-01, FR-WORK-02, FR-WORK-03, FR-WORK-04, FR-WORK-05, FR-TIME-01).
+
+**Pass** — All records round-trip correctly, duplicate logs add zero minutes, cycles are rejected and overnight sleep persists.
+
+## Phase 4 — Deterministic scheduling
+
+**Depends on** Phase 3. Set block bounds, daily limits, required breaks and planning horizon before implementation.
+
+- [ ] Implement interval normalization, placement, independent constraint validation, drafts and transactional activation.
+- [ ] Run frozen-clock Pytest cases, timezone and interval fixtures, concurrent activation tests and browser preview/rejection flows (FR-PLAN-01, FR-PLAN-02, FR-PLAN-03, FR-PLAN-04, FR-PLAN-05, FR-WORK-02, FR-WORK-03, FR-WORK-05, NFR-TIME-01, NFR-STATE-01).
+- [ ] In Playwright, create a course and assignment, enter an estimate and availability, generate and review sessions, activate, reload and verify the saved schedule. Advance the test clock without recording progress and verify demand is unchanged.
+
+**Pass** — All known feasible baseline cases place 100% of demand on time. The two-window shortage fixture places 120 of 180 minutes. Empty or incomplete results fail feasible fixtures. Identical inputs yield identical allocations. Zero hard violations, zero unexplained missing minutes and at most one active plan per student across the test suite.
+
+## Phase 5 — Workload and deadline risk
+
+**Depends on** Phase 4. Calibrate risk thresholds with representative cross-major fixtures and document boundary examples.
+
+- [ ] Calculate shared capacity, slack, overdue work and shortfall evidence. Display reasons and refresh risks after changes.
+- [ ] Compare synthetic cases with independently known outcomes and test each threshold in the API and UI (FR-RISK-01, FR-RISK-02).
+
+**Pass** — Detect every labeled cumulative deficit in the fixed regression set, including the two-hour shared deficit. Make zero false impossibility claims on known feasible fixtures.
+
+## Phase 6 — Academic Recovery Mode
+
+**Depends on** Phase 5. This is the signature workflow.
+
+- [ ] Capture disruptions, recalculate unfinished work, preserve valid locks, compare versions and support rejection or activation.
+- [ ] Test missed sessions, illness-related lost time, changed deadlines, effort revisions and impossible recovery with Pytest and Playwright (FR-REC-01, FR-REC-02, FR-REC-03, FR-REC-04).
+- [ ] Extend the Phase 4 Playwright journey. Log partial work, miss a session, reduce availability, preview a recovery, compare risks, reject, regenerate, approve and reload. Verify the new version and identical recorded progress without Gemini.
+
+**Pass** — All disruption fixtures preserve progress, protected time and valid locks. Reject changes no active plan. Applying twice produces one replacement. Every shortfall is visible in the comparison.
+
+## Phase 7 — Verified AI assistance
+
+**Depends on** Phase 6. Before provider integration review Gemini model selection, usage limits and data processing terms. Define upload bounds and temporary data expiry.
+
+- [ ] Add text and PDF ingestion, Gemini adapter, candidate review, decomposition and editable estimates.
+- [ ] Use synthetic syllabi and mocked model outputs to test malformed input, prompt injection, duplicates, ambiguity, corrections, provider outage and cleanup (FR-IMPORT-01, FR-IMPORT-02, FR-AI-01, NFR-UPLOAD-01, NFR-MODEL-01, NFR-DISCLOSE-01).
+
+**Pass** — No unconfirmed academic writes or document-triggered tools. Only verified selected items persist once. Temporary files are removed on every tested exit path. Manual recovery works offline from Gemini.
+
+## Phase 8 — Function-calling agent
+
+**Depends on** Phase 7.
+
+- [ ] Register read and proposal functions with scoped authorization, validated arguments and bounded execution.
+- [ ] Test tool routing, fabricated IDs, unknown tools, retry limits and a conversational recovery preview through Playwright with scripted provider responses (FR-AGENT-01, NFR-TOOL-01).
+
+**Pass** — The agent reports the deterministic result, performs zero unauthorized actions, stops within configured bounds and cannot activate its own proposal. All seven core workflows pass together.
+
+## Phase 9 — Optional Google Calendar integration
+
+**Deferred beyond the core MVP. Depends on** Phase 8 and separate integration authorization. May be skipped.
+
+- [ ] Design scoped OAuth, encrypted token storage, exact change previews, approval, revocation and retry reconciliation.
+- [ ] Run fake-provider tests for rejected, stale, modified, duplicate and partially failed operations, disconnect and unrelated events (FR-CAL-01).
+
+**Pass** — Zero unapproved or unrelated event writes. Replays produce zero duplicates. Partial failures identify each affected operation.
+
+## Phase 10 — Release preparation
+
+**Depends on** Phase 8. Include Phase 9 tests only if that integration is enabled.
+
+- [ ] Review accessibility, performance, data export and deletion, documentation, privacy and operational readiness. Agree on performance budgets before benchmarking.
+- [ ] Run full regression, keyboard and mobile browser checks, export isolation, deletion and clean setup tests (NFR-UX-01, NFR-DATA-01). Rehearse evaluation calculations on synthetic data.
+
+**Pass** — All critical journeys and security checks pass, zero unresolved release-blocking defects, performance meets agreed budgets, and deletion/export tests show no other student's data. Publish a readiness report for review. Deployment is separate.
+
+## Common quality gates
+
+From Phase 1, check accessible names and keyboard operation on each new screen. Use Pytest for pure calculations and API/database integration, Vitest with React Testing Library for UI states and Playwright for critical journeys. Mock provider traffic in routine tests. Use deterministic synthetic fixtures. Target at least 90% line coverage in scheduling and recovery modules once introduced and 80% backend coverage overall. Coverage cannot excuse a failed invariant. Run applicable earlier checks at every gate. GitHub Actions is proposed for later authorized CI setup.
+
+At each handoff record evidence, failed or skipped checks, decisions and remaining risks. Obtain approval before the next phase. Evaluate product outcomes using the [proposed study methods](docs/requirements.md) only after consent and evaluation design review.

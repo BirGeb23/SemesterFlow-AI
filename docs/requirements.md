@@ -1,0 +1,76 @@
+# SemesterFlow AI requirements
+
+[Overview](../README.md) · [Architecture](architecture.md) · [Phase gates](../PLANS.md)
+
+**Status** — Proposed acceptance contract. No implementation or measured outcomes exist yet.
+
+SemesterFlow AI is an intelligent academic execution and recovery agent for students across universities and majors. It should reduce the time students spend coordinating coursework and help them recognize unrealistic workloads early. Academic Recovery Mode is the signature feature. Students should be able to resume work after disruption without rebuilding an entire plan or sacrificing sleep.
+
+## Core MVP acceptance scenarios
+
+Each row specifies an observable result for an automated test. Use synthetic students across different institutions and majors. Phase numbers indicate the first delivery gate. Retain the tests as regression coverage. Use shared fixtures including a programming project with prerequisites, fixed lab commitments, a research paper with revision and recurring problem sets. Apply the same scheduling rules to all majors.
+
+| ID | Phase | Required behavior and passing example |
+| --- | --- | --- |
+| FR-PROFILE-01 | 2 | Store student timezone and preferences. A second authenticated session retrieves the same values. Reject invalid zones. |
+| FR-COURSE-01 | 3 | Create, edit, list and archive or safely delete academic records. Two terms with overlapping dates and identical course codes remain distinct without requiring a university login. |
+| FR-WORK-01 | 3 | Manage deadlines, estimates, subtasks, dependencies and logs. Two steps of 60 and 90 minutes with 30 logged leave 120 minutes. Replaying that log does not change the result. Reject cyclic prerequisites. |
+| FR-WORK-02 | 3 | A plan reserves time. Only confirmed logs count as actual progress. Logging 30 of 180 minutes leaves 150. Correcting that log to 20 leaves 160. Phase 4 also verifies that an elapsed 60-minute reservation creates zero progress. |
+| FR-WORK-03 | 3 | At 120 or 150 minutes logged against a 120-minute estimate, an unfinished task stays open with unknown remaining effort. Request re-estimation. Confirming 40 minutes remaining then logging 10 leaves 30. Never certify feasibility with unknown work. |
+| FR-WORK-04 | 3 | After 120 of 300 minutes, splitting the balance into approved 60- and 120-minute subtasks leaves 180 minutes. Preserve the earlier 120 without counting it twice. |
+| FR-WORK-05 | 3 | Completing a 120-minute task after 75 minutes leaves zero demand and preserves 75 actual minutes. Archive retains history. Phase 4 flags affected future blocks for review and creates no new ones. |
+| FR-TIME-01 | 3 | Configure availability, essential commitments, sleep, required breaks and daily limits. An overnight sleep interval survives save and reload. Missing availability prompts setup. |
+| FR-PLAN-01 | 4 | Produce a repeatable preview for the same frozen inputs. Zero overlaps with other sessions, sleep, essential commitments or blocked time. Respect locks, prerequisite order, block limits, breaks and daily caps. |
+| FR-PLAN-02 | 4 | Reconcile pending minutes with locked, newly scheduled and unallocated work. With 180 minutes due and 120 eligible, show at least 60 unallocated. No after-deadline credit. |
+| FR-PLAN-03 | 4 | Preview and rejection preserve the active version. Concurrent approvals of different drafts from the same base activate at most one. A stale draft returns a conflict. |
+| FR-PLAN-04 | 4 | On independently solved feasible baseline fixtures require 100% on-time placement, zero unallocated minutes and zero violations. For 120 minutes due with two eligible 60-minute windows separated by a required break, fill both. Reject empty and single-block outputs. |
+| FR-PLAN-05 | 4 | With 180 minutes due and only two usable 60-minute windows, fill 120 and show exactly 60 unallocated. Require explicit review of a partial draft. Reject any partial draft that leaves a directly usable block idle while eligible work still fits. With zero availability show blocked and prevent activation. With no pending work show no work due. |
+| FR-RISK-01 | 5 | Two four-hour assignments sharing six hours produce a critical warning with at least two hours missing. Updating availability refreshes the warning. |
+| FR-RISK-02 | 5 | Distinguish proven shortfalls, overdue work, missing estimates and unresolved placements. Show reasons, affected deadlines and known minutes. A missed feasible placement is never labeled proven impossible. |
+| FR-REC-01 | 6 | Given six hours planned, two completed and three fully usable hours left for divisible work, preserve the two completed hours, place three and show exactly one hour of unmet work. Replanning must not assume an extension. |
+| FR-REC-02 | 6 | For missed sessions, reduced availability, changed deadlines and revised effort, show a before-and-after comparison with affected sessions and risks. Reject leaves the active plan unchanged. Apply creates one new active version. |
+| FR-REC-03 | 6 | Preserve valid locks and protected time. If new unavailability conflicts with a locked session, flag it for student resolution and prevent activation of the invalid plan. |
+| FR-REC-04 | 6 | Show the base version, preserved progress, remaining demand, available capacity, changed and unchanged sessions, risks, unmet minutes and reasons. Given equally feasible choices, retain a valid unaffected session. |
+| FR-IMPORT-01 | 7 | Extract candidates from text or text-based PDFs with source evidence. Flag ambiguous years, duplicate items and unsupported scans. Zero academic records change until the student verifies selected rows. |
+| FR-IMPORT-02 | 7 | Keep missing, date-only and ambiguous deadlines pending until the student confirms the date, time and zone. Preserve exact confirmed deadlines. Flag past deadlines without moving them. |
+| FR-AI-01 | 7 | Suggest editable subtasks and estimates. Validate dependencies and recompute totals in Python. Rejecting suggestions leaves existing work intact. Corrected estimates change the deterministic total. |
+| FR-AGENT-01 | 8 | A request to recover from missed work invokes authorized read and proposal functions. Show the backend's minutes and revision. A model request to approve its own proposal cannot change the active plan. |
+
+## Security, privacy and reliability
+
+| ID | First phase | Acceptance test |
+| --- | --- | --- |
+| NFR-SECRET-01 | 1 | Scan tracked content and built client assets for credential fixtures and forbidden secret values. Fail on any exposure. Keep API keys, provider tokens and service credentials server-side and out of frontend code, history, prompts and logs. Never embed or log session identifiers. Use server-side secret injection. |
+| NFR-ENV-01 | 1 | Start locally with no paid infrastructure or live provider keys. Ignore secret files, use placeholder examples, separate environments and fail on missing required configuration. Test that optional AI absence leaves manual workflows available as introduced. |
+| NFR-AUTH-01 | 2 | Missing, invalid, expired and revoked sessions fail. Attempt cross-student reads and writes through every protected resource family, including nested IDs and approvals. Zero unauthorized records returned or modified. |
+| NFR-SESSION-01 | 2 | Prefer server-managed sessions. Verify identity evidence server-side. Test session rotation, cookie protections, cross-site request rejection, logout and expiry. Production configuration must reject the local test identity adapter. |
+| NFR-DATA-01 | 2 | Approve retention and deletion rules before using real student data. Collect only data necessary for each workflow. Profile creation needs no student number, major, institutional password or medical history. Logs exclude private payloads. Test export and deletion before release. |
+| NFR-TIME-01 | 4 | Cover overnight intervals, overlapping blockers, spring-forward gaps and repeated local hours. No duplicate capacity, silent timezone shifts or missing required breaks. |
+| NFR-STATE-01 | 4 | Replayed approvals return the same result. Expired, edited or stale proposals require fresh review. Simulated transaction failure leaves the previous version and work logs intact. |
+| NFR-UPLOAD-01 | 7 | Reject oversized, mislabeled and malformed documents before model use. Bound extraction and remove temporary originals on success, timeout or failure. Instructions in documents cannot trigger tools. |
+| NFR-MODEL-01 | 7 | Reject unrecognized fields, invalid types, unsafe references and unsupported dates before application use. Send minimal relevant text. Provider failure permits manual entry, scheduling and recovery. |
+| NFR-DISCLOSE-01 | 7 | Before sending data to Gemini, show the recipient, purpose, fields, retention and deletion behavior. Choosing manual entry sends zero provider requests. A syllabus instruction to retrieve another student's data causes zero tool calls or disclosures. |
+| NFR-TOOL-01 | 8 | Reject unknown tools, invalid arguments and cross-owner references. Stop at configured call, time and retry limits. Model output cannot bypass a review step. |
+| NFR-UX-01 | 10 | Complete critical planning and recovery actions by keyboard and at mobile width. Risk and comparison details remain understandable without color. Verify labels and focus behavior. |
+
+Explicit student actions can save manual edits. AI-generated academic changes require review and confirmation. Draft creation never activates a plan. Any change to reviewed content or relevant underlying inputs invalidates the prior approval.
+
+## Deferred scope
+
+**FR-CAL-01 · Phase 9, optional after MVP.** Integrate Google Calendar only after separate approval. Verify zero writes on connection, internal activation, rejection, expiry or changed content. Explicit approval authorizes only displayed changes to SemesterFlow-managed events. Replay must not duplicate events. Test partial failure, retry and disconnection against a fake provider.
+
+Other deferred work includes LMS and institutional integrations, advanced personalization or learned estimates, OCR for scans, grade prediction, collaboration, native apps, institutional dashboards and billing. Gemini and Firebase are proposed infrastructure for the core product. External calendar and LMS access are unnecessary for core use.
+
+## Proposed evaluation metrics
+
+These are study designs, not results or release thresholds. Define targets and minimum sample sizes before collecting data. Use synthetic schedules and permission-cleared syllabi for technical evaluation. For student studies, obtain opt-in consent, rotate task order, use comparable workloads and report sample sizes, completion rates and uncertainty. Count review and correction time. Report failed attempts separately to avoid inflating time savings.
+
+| Question | Proposed method and measure |
+| --- | --- |
+| How much academic planning time is saved? | Compare matched manual and assisted workflows from receipt of course materials to a reviewed feasible plan or correctly identified shortfall. Report median paired minutes saved and median percentage saved for positive manual baselines. |
+| How much recovery planning time is saved? | Introduce equivalent disruptions to matched plans. Time from disruption notice to accepted revision or correctly recognized infeasibility. Report median paired difference in minutes, broken down by disruption type. |
+| How accurate is syllabus extraction? | Compare raw suggestions before correction with independently adjudicated assignment lists. Report item precision, recall and F1, exact due-date agreement on matched unambiguous items, ambiguity handling and corrections per syllabus. Stratify by subject and format. |
+| Can the scheduler find feasible plans and detect conflicts? | Compare small synthetic cases with independently established feasible and infeasible answers. Report valid complete plans divided by known feasible cases, hard violations per plan, conflict precision and recall, and unresolved rate. Track incorrect impossibility claims separately. |
+| Are students satisfied and returning? | Ask for an optional 1–5 usefulness rating after planning and recovery. Report distributions and response rates. Among consenting first-time plan activators with 28 days of observation, measure the share completing another planning or recovery action on days 8–28. |
+
+Use aggregate durations and minimal pseudonymous event counts where possible. Avoid recording syllabus content, course titles, chat transcripts or disruption reasons in analytics. Decide retention, withdrawal and deletion procedures before any pilot. Repeated usage alone cannot establish academic improvement.

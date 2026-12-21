@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+body {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse at center, #ebe8ff, transparent 70%), #f8f8fc;
+  color: #242039;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.environment {
+  border: 1px solid #dfdcea;
+  padding: 5px 12px;
+  border-radius: 99px;
+  color: #55526c;
+  font-size: 13px;
+  background: #ffffff90;
+}
+.panel {
+  box-shadow:
+    0 20px 54px -22px #38287836,
+    0 2px 5px #38287809;
+  border: 1px solid #e7e4f0;
+}
+.landscape {
+  background: center / cover url("/hills.svg");
+  height: clamp(122px, 28vw, 180px);
+}
+.indicator {
+  width: 13px;
+  height: 13px;
+  margin-inline: 5px;
+  border-radius: 100%;
+  background: currentColor;
+  box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 13%, white);
+}
+.ready {
+  color: #129466;
+}
+.waiting {
+  color: #7061cf;
+}
+.error {
+  color: #cd542c;
+}

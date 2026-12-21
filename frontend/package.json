@@ -1,0 +1,44 @@
+{
+  "name": "semesterflow-web",
+  "private": true,
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=24.15 <25",
+    "npm": "11.x"
+  },
+  "scripts": {
+    "dev": "next dev -H localhost -p 3000",
+    "build": "next build",
+    "start": "next start -H localhost -p 3000",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api/v1 npm run build && playwright test",
+    "dev:poll": "WATCHPACK_POLLING=1000 next dev --webpack -H localhost -p 3000"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.5.3",
+    "jsdom": "31.3.0",
+    "postcss": "^8",
+    "prettier": "^3",
+    "tailwindcss": "4.3.5",
+    "typescript": "~5.9.3",
+    "vitest": "5.1.2"
+  },
+  "type": "module"
+}

@@ -2,7 +2,7 @@
 
 SemesterFlow AI is an intelligent academic execution and recovery agent for university students across institutions and majors. It aims to save planning time, show when coursework exceeds available hours, and help students recover when life interrupts their plans.
 
-**Status** — [Phase 0 planning](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) is complete. Phase 1 provides a local connection check. Academic features and integrations below are planned. See [verification status](PLANS.md) before marking the phase complete.
+**Status** — [Phase 0 planning](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) is complete. The Phase 1 connection check passed [verification](PLANS.md#phase-1--foundation), including two runs of each Playwright scenario. [PR #3](https://github.com/BirGeb23/SemesterFlow-AI/pull/3) awaits review. Academic features and integrations below are planned.
 
 [Project repository on GitHub](https://github.com/BirGeb23/SemesterFlow-AI)
 

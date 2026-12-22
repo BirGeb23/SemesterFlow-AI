@@ -1,6 +1,6 @@
 # SemesterFlow AI delivery plan
 
-**Phase 0 complete** — The project owner approved the planning documents, merged in [PR #1](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) on 2026-12-21. Phase 1 is implemented on the foundation branch with Chromium verification pending. Every phase requires separate approval. Routine Git and GitHub work within approved scope follows AGENTS.md. This roadmap alone authorizes no implementation, installations, service configuration or deployment.
+**Phase 0 complete** — The project owner approved the planning documents, merged in [PR #1](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) on 2026-12-21. Phase 1 verification passed. The foundation [pull request](https://github.com/BirGeb23/SemesterFlow-AI/pull/3) awaits owner approval. Every phase requires separate approval. Routine Git and GitHub work within approved scope follows AGENTS.md. This roadmap alone authorizes no implementation, installations, service configuration or deployment.
 
 [Project overview](README.md) · [Engineering rules](AGENTS.md) · [Architecture](docs/architecture.md) · [Acceptance requirements](docs/requirements.md)
 
@@ -44,9 +44,11 @@ Develop locally without mandatory paid services. Use local PostgreSQL, synthetic
 
 - [x] Establish frontend and backend tooling, typed API health response, separate local, test and production settings, ignored secret files, placeholder configuration and reproducible local setup instructions.
 - [x] Run type checking, linting, formatting, Pytest health tests, Vitest rendering tests, the production build, Playwright HTTP checks and configuration and secret checks (NFR-SECRET-01, NFR-ENV-01).
-- [ ] Pass both Playwright Chromium scenarios. macOS denied browser startup before assertions ran. The separate in-app browser check verified the unavailable state, retry after starting FastAPI, keyboard recheck and mobile layout.
+- [x] Verify loading, connection and keyboard recheck in Chromium. Verify the mobile failure state and successful retry against live FastAPI.
 
-**Evidence** — A clean installation from both lockfiles passed eight Pytest tests, seven Vitest tests and one Playwright HTTP contract test. The isolated server rerun passed the HTTP check twice and released both ports. All four Chromium attempts failed at macOS Mach port registration before page creation. The build and client asset scan passed. See [local verification instructions](README.md) to rerun the outstanding browser checks. Phase 2 remains outside scope.
+**Evidence** — The project owner ran Playwright in Mac Terminal on December 21, 2026 at 10:09 PM EST. The HTML report for `connectivity.spec.ts` recorded six passes in 8.9 seconds. Both Chromium scenarios and the HTTP contract each passed twice on the first attempt. No failures, flaky results, skips or runner retries were recorded. This closes the verification gap from the restricted runner, where macOS denied browser startup. See the [repeat verification instructions](README.md#quality-checks).
+
+Earlier checks passed with a clean install from both lockfiles, eight Pytest tests, seven Vitest tests, linting, formatting, type checks, the production build and the client asset scan. Phase 2 requires separate approval.
 
 **Pass** — Clean setup starts both applications, health returns HTTP 200 with the expected schema, the UI displays the result, and all checks pass with zero detected credential exposure.
 

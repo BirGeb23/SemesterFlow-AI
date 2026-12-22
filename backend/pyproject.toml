@@ -3,15 +3,21 @@ name = "semesterflow-api"
 version = "0.1.0"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "alembic>=1.15,<2",
+    "anyio>=4,<5",
     "fastapi>=0.168.3,<0.169",
+    "firebase-admin>=7.8,<8",
+    "httpx>=0.28.1,<0.29",
+    "psycopg[binary]>=3.2,<4",
     "pydantic>=2.14.4,<3",
     "pydantic-settings>=2.12,<3",
+    "sqlalchemy>=2.0,<3",
+    "tzdata>=2025.1",
     "uvicorn>=0.58,<0.59",
 ]
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.1,<0.29",
     "mypy>=2.5,<3",
     "pytest>=9.2,<10",
     "ruff>=0.17.8,<0.18",
@@ -26,3 +32,7 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.mypy]
 strict = true
+
+[[tool.mypy.overrides]]
+module = "firebase_admin.*"
+ignore_missing_imports = true

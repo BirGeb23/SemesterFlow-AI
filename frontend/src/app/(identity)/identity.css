@@ -1,0 +1,86 @@
+.identity {
+  color: #37324e;
+  h1,
+  h2 {
+    font-weight: 700;
+    color: #242039;
+    letter-spacing: -0.03em;
+  }
+  h1 {
+    font-size: 1.85rem;
+  }
+  h2 {
+    font-size: 1.25rem;
+  }
+  p {
+    margin-block: 0.65rem;
+    font-size: 0.93rem;
+    line-height: 1.55;
+  }
+  a,
+  summary {
+    color: #5140b5;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  form {
+    display: grid;
+    gap: 1rem;
+    margin: 1.25rem 0;
+  }
+  label {
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.92rem;
+    font-weight: 600;
+    min-width: 0;
+  }
+  input {
+    width: 100%;
+    font-size: 1rem;
+    font-weight: 400;
+    border: 1px solid #908ba6;
+    border-radius: 0.65rem;
+    padding: 0.65rem 0.85rem;
+  }
+  button {
+    border-radius: 0.75rem;
+    background: #5845c6;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0.72rem 1rem;
+  }
+  button:hover {
+    background: #433199;
+  }
+  button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+  :focus-visible {
+    outline: 3px solid #6954db;
+    outline-offset: 3px;
+  }
+  [role="alert"],
+  summary {
+    color: #982846;
+  }
+  [role="status"] {
+    color: #146346;
+  }
+  .danger {
+    background: #982846;
+  }
+  section,
+  details {
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid #dedcea;
+  }
+  .landscape {
+    height: 110px;
+  }
+}

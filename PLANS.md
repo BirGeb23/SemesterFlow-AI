@@ -1,6 +1,6 @@
 # SemesterFlow AI delivery plan
 
-**Phase 0 complete** — The project owner approved the planning documents, merged in [PR #1](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) on 2026-12-21. **Phase 1 complete** — The owner approved the foundation and [PR #3](https://github.com/BirGeb23/SemesterFlow-AI/pull/3) merged on 2026-12-21 (EST). Phase 2 implementation awaits approval. Every phase requires separate approval. Routine Git and GitHub work within approved scope follows AGENTS.md. This roadmap alone authorizes no implementation, installations, service configuration or deployment.
+**Phase 0 complete** — The project owner approved the planning documents, merged in [PR #1](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) on 2026-12-21. **Phase 1 complete** — The owner approved the foundation and [PR #3](https://github.com/BirGeb23/SemesterFlow-AI/pull/3) merged on 2026-12-21 (EST). **Phase 2 complete** — Effective with the merge of [PR #5](https://github.com/BirGeb23/SemesterFlow-AI/pull/5) into main. Review the [temporary Firebase CLI decision](docs/phase-2-security.md) at the start of every subsequent phase and on each documented trigger. Every phase requires separate approval. Routine Git and GitHub work within approved scope follows AGENTS.md. This roadmap alone authorizes no implementation, installations, service configuration or deployment.
 
 [Project overview](README.md) · [Engineering rules](AGENTS.md) · [Architecture](docs/architecture.md) · [Acceptance requirements](docs/requirements.md)
 
@@ -13,6 +13,7 @@ Build the manual academic workflow and deterministic engine first so Academic Re
 | Phase | Demonstration |
 | --- | --- |
 | 1 | The local web interface displays the API health response. |
+| 2 | A synthetic student signs in, saves preferences, returns and deletes the account. |
 | 3 | A student saves coursework and records partial progress. |
 | 4 | The first useful schedule survives activation and reload. |
 | 5 | A student sees why competing deadlines exceed shared capacity. |
@@ -20,7 +21,7 @@ Build the manual academic workflow and deterministic engine first so Academic Re
 | 8 | All seven AI-assisted MVP workflows run together. |
 | 10 | A release candidate passes the agreed readiness checks. |
 
-Develop locally without mandatory paid services. Use local PostgreSQL, synthetic identities and scripted provider responses. Add Alembic migrations and persistence tests only when a feature needs its tables. Phase 2 introduces users and preferences, Phase 3 records, constraints and logs, Phase 4 versions and sessions, Phase 6 recovery events, Phase 7 imports and proposals, and optional Phase 9 calendar tables. Migrate a clean database and upgrade the preceding schema with synthetic records preserved.
+Develop locally without mandatory paid services. Use local PostgreSQL, synthetic identities and scripted provider responses. Add Alembic migrations and persistence tests only when a feature needs its tables. Phase 2 introduces users, preferences and authentication sessions, Phase 3 records, constraints and logs, Phase 4 versions and sessions, Phase 6 recovery events, Phase 7 imports and proposals, and optional Phase 9 calendar tables. Migrate a clean database and upgrade the preceding schema with synthetic records preserved.
 
 ## Phase 0 — Planning
 
@@ -48,16 +49,18 @@ Develop locally without mandatory paid services. Use local PostgreSQL, synthetic
 
 **Evidence** — The project owner ran Playwright in Mac Terminal on December 21, 2026 at 10:09 PM EST. The HTML report for `connectivity.spec.ts` recorded six passes in 8.9 seconds. Both Chromium scenarios and the HTTP contract each passed twice on the first attempt. No failures, flaky results, skips or runner retries were recorded. This closes the verification gap from the restricted runner, where macOS denied browser startup. See the [repeat verification instructions](README.md#quality-checks).
 
-Earlier checks passed with a clean install from both lockfiles, eight Pytest tests, seven Vitest tests, linting, formatting, type checks, the production build and the client asset scan. Phase 2 requires separate approval.
+Earlier checks passed with a clean install from both lockfiles, eight Pytest tests, seven Vitest tests, linting, formatting, type checks, the production build and the client asset scan. Phase 2 received separate implementation approval.
 
 **Pass** — Clean setup starts both applications, health returns HTTP 200 with the expected schema, the UI displays the result, and all checks pass with zero detected credential exposure.
 
 ## Phase 2 — Identity and storage
 
-**Depends on** Phase 1. Finalize the Firebase exchange before Phase 2. Prefer server-managed sessions with provider credentials kept server-side. Approve retention and deletion policies before any real student data is stored.
+**Depends on** Phase 1. Use backend-mediated Firebase emulator exchange and server-managed opaque sessions. See the [verification matrix](docs/phase-2-verification.md) and [local policy](docs/privacy.md). Approve retention and deletion policies before any real student data is stored.
 
-- [ ] Add PostgreSQL migrations, verified identity mapping, owner-scoped repositories, profile and preferences.
-- [ ] Run migration tests against an empty disposable PostgreSQL database, mocked authentication tests and two-user isolation tests (FR-PROFILE-01, NFR-AUTH-01, NFR-SESSION-01, NFR-DATA-01).
+- [x] Add PostgreSQL migrations, verified identity mapping, owner-scoped repositories, profile and preferences.
+- [x] Run migration tests against an empty disposable PostgreSQL database, mocked authentication tests and two-user isolation tests (FR-PROFILE-01, NFR-AUTH-01, NFR-SESSION-01, NFR-DATA-01).
+- [x] Verify registration through deletion and anonymous redirects in Chromium. Rerun the Phase 1 browser suite. Require all quality checks to pass.
+- [x] Record temporary owner acceptance of the three local tooling advisories and conditional approval to merge PR #5 after final verification.
 
 **Pass** — Clean migration succeeds, preferences persist, all invalid sessions fail and no cross-user read or write succeeds.
 

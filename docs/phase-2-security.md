@@ -2,9 +2,13 @@
 
 Scope is local, synthetic-only identity and storage. See the [privacy policy](privacy.md), [test evidence](phase-2-verification.md) and [Mac setup](local-development.md). No deployment or production identity configuration was reviewed or enabled.
 
-## Decision required
+## Temporary owner acceptance · December 22, 2026
 
-The owner has not accepted the three moderate advisories. Temporary acceptance is reasonable only for the trusted local Auth emulator with synthetic data and the safeguards below. Reassess before any CLI change, archive or deployment use, untrusted input expansion or real account onboarding. Keep PR #5 in draft while this decision is open.
+The owner conditionally accepted only the three moderate advisories listed below for the current development stage. The seven npm findings remain open and visible. The pre-merge audit confirmed the same affected versions and paths, limited reachability and lack of a compatible fix. In this workflow the low expected exposure supports temporary acceptance. This decision grants no permanent exemption.
+
+Use only the local Auth emulator in a trusted isolated environment with exclusively synthetic accounts and data. Retain all mitigations below. No production authentication, deployment or real student onboarding is authorized. Keep the CLI and affected paths out of production dependencies and deployment artifacts. The local build traces and runtime trees were checked again before merge. No production artifact exists.
+
+Reassess at the start of **every subsequent development phase**, whenever compatible patches become available, whenever affected dependencies or development workflows change, and before production authentication, deployment or real student onboarding. Repeat both audits and dependency path checks, verify artifact boundaries, reevaluate reachability and record the result. Apply compatible fixes with regression coverage. Stop relying on this decision if any condition fails or a new material finding emerges. Report it to the owner before proceeding.
 
 ## Application dependency and artifact boundary
 

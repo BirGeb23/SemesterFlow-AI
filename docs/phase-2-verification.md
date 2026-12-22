@@ -1,6 +1,6 @@
 # Phase 2 verification record
 
-**Technical checks passed. Owner risk decision and approval pending.** See the [Mac runbook](local-development.md) and [security assessment](phase-2-security.md). This record supersedes the earlier offline-only database results.
+**Technical checks passed. Owner approval recorded. Phase 2 closes on merge of PR #5.** See the [Mac runbook](local-development.md) and [security assessment](phase-2-security.md). This record supersedes the earlier offline-only database results.
 
 ## Results on the feature branch
 
@@ -13,18 +13,18 @@
 
 ## Chromium and HTTP evidence
 
-The corrected Mac HTML report began December 21, 2026 at 23:59:53 EST and finished in 11.039 seconds. It contains 12 passes for six scenarios repeated twice, with no failures, skips, retries or flaky outcomes. Each result has one successful attempt at retry index zero. Both account runs in the report's step list show the exact Sign out button locator introduced by commit `14d0839`. This supersedes the earlier five-pass report. The report has no embedded Git hash. Its timestamp follows the fix, and the branch's test and application code remained unchanged during the final review.
+The latest corrected Mac HTML report began December 22, 2026 at 00:12:48 EST and finished in 8.832 seconds. It contains 12 passes for six scenarios repeated twice, with no failures, skips, retries or flaky outcomes. Each result has one successful attempt at retry index zero. Both account runs in the report's step list show the exact Sign out button locator introduced by commit `14d0839`. This supersedes the earlier five-pass report. The report has no embedded Git hash. Its timestamp follows the fix, and the branch's test and application code remained unchanged during the final review.
 
 | Scenario | First run | Second run |
 | --- | ---: | ---: |
-| Same-origin proxy, session and CSRF | 58 ms | 40 ms |
-| Missing and invalid session redirects | 560 ms | 277 ms |
-| Mobile registration, preferences, sign-out, login and deletion | 948 ms | 898 ms |
-| Live health and keyboard recheck | 261 ms | 266 ms |
-| Mobile network failure then retry | 235 ms | 259 ms |
-| Local server contract and CORS | 36 ms | 33 ms |
+| Same-origin proxy, session and CSRF | 50 ms | 37 ms |
+| Missing and invalid session redirects | 465 ms | 124 ms |
+| Mobile registration, preferences, sign-out, login and deletion | 959 ms | 751 ms |
+| Live health and keyboard recheck | 207 ms | 185 ms |
+| Mobile network failure then retry | 227 ms | 176 ms |
+| Local server contract and CORS | 23 ms | 22 ms |
 
-Local report `frontend/playwright-report/index.html` had SHA-256 `55847050d331f0c8812416e3d99300b9f8beafd14fe919c34597ffc3157c304f` at inspection. Keep it out of Git. The equivalent repeat command from frontend is `PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --repeat-each=2 --reporter=list,html`.
+Local report `frontend/playwright-report/index.html` had SHA-256 `8d45c04abb41b6f033efd8210fd77cd858acc8054d0543ac1a7e42f040602bce` at inspection. Keep it out of Git. The equivalent repeat command from frontend is `PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --repeat-each=2 --reporter=list,html`.
 
 The separate restricted-runner command `npm run test:e2e -- --reporter=list --output=../.tools/final-p2-browser` passed both HTTP cases. macOS denied MachPortRendezvousServer registration before all four Chromium scenarios opened a page. The browser evidence above comes from the saved Mac report. No permission changes were made to work around this restriction.
 
@@ -34,7 +34,7 @@ For an additional expiry check, the in-app browser loaded a synthetic profile th
 
 ## Acceptance checklist
 
-Checks 01–29 cover technical evidence. Check 30 requires an explicit owner decision.
+Checks 01–29 cover technical evidence. Check 30 records the owner decision.
 
 | Check | Result | Evidence or remaining check |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ Checks 01–29 cover technical evidence. Check 30 requires an explicit owner dec
 | 27 Static checks | Pass | Lint, formatting and type checks in both applications |
 | 28 Production build | Pass | Next.js generated the application and proxy |
 | 29 Reproducible setup | Pass | Locked dependencies, private PostgreSQL, emulator and production web stack started |
-| 30 Review and approval | Pending | Keep PR #5 in draft pending the owner’s CLI risk decision and separate merge approval |
+| 30 Review and approval | Pass | Owner conditionally accepted the three CLI advisories and authorized merge after verification. The documented conditions were rechecked and satisfied. |
 
 ## Manual verification after automation
 

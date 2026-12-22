@@ -55,7 +55,7 @@ APP_ENV=test DB_TARGET=e2e uv run --frozen alembic upgrade head
 APP_ENV=development DB_TARGET=dev AUTH_MODE=emulator FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 uv run --frozen uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Expect revision 0001. The database names are semesterflow_dev, semesterflow_test and semesterflow_e2e respectively. Never downgrade the development database to test a migration. The migration test runs both directions on an empty temporary schema in semesterflow_test and rolls back. Inspect offline DDL with `uv run --frozen alembic upgrade head --sql` in backend. This does not execute it.
+Expect revision 0001. The database names are semesterflow_dev, semesterflow_test and semesterflow_e2e respectively. Never downgrade the development database to test a migration. The migration test upgrades, downgrades and reapplies the revision on an empty temporary schema in semesterflow_test and rolls back. Inspect offline DDL with `uv run --frozen alembic upgrade head --sql` in backend. This does not execute it.
 
 **Terminal D** starts Next.js.
 
@@ -65,7 +65,7 @@ cd frontend
 npm run dev
 ```
 
-Open [localhost](http://localhost:3000/) and check for Connected. Visit Create account with a unique invented address ending in @example.test and a disposable 12–128 character password. Decline password saving. Change the time zone to Africa/Addis_Ababa, save it, change the required break to 15 and save preferences. Reload, sign out, sign in, and check both values. Under Delete account re-enter the same credentials and type DELETE. Verify the profile is inaccessible. Delete synthetic accounts before stopping Firebase. Stop the web and API processes with Control-C before rebuilding. Keep A and B running for tests.
+Open [localhost](http://localhost:3000/) and check for Connected. Visit Create account with a unique invented address ending in @example.test and a disposable 12–128 character password. Decline password saving. Change the time zone to Africa/Addis_Ababa, save it, change the required break to 15 and save preferences. Reload, sign out, sign in, and check both values. Under Delete account re-enter the same credentials and type DELETE. Verify the profile is inaccessible. Delete synthetic accounts before stopping Firebase. Stop the web and API processes you started with Control-C before rebuilding. Leave unrelated listeners alone. Keep A and B running for tests.
 
 ## Verify
 
@@ -77,6 +77,7 @@ uv lock --check
 uv run --frozen ruff check .
 uv run --frozen ruff format --check .
 uv run --frozen mypy app tests
+APP_ENV=test DB_TARGET=test uv run --frozen alembic check
 uv run --frozen pytest -q --tb=short
 cd ../frontend
 npm run lint
@@ -88,7 +89,19 @@ PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --reporter=list,html
 npx --no-install playwright show-report
 ```
 
-Expect 25 backend passes, 10 frontend passes and 6 Playwright passes for one run. Use `--repeat-each=2` for 12 Playwright executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
+Expect 28 backend passes, 10 frontend passes and 6 Playwright passes for one run. Use `--repeat-each=2` for 12 Playwright executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
+
+## Repeat just the Chromium and HTTP checks
+
+With the prelude set, the emulator and PostgreSQL running, databases migrated and no other Playwright run active, run the following from the repository root. The tests own ports 3100 and 8100.
+
+```sh
+cd frontend
+PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --reporter=list,html
+npx --no-install playwright show-report
+```
+
+Confirm a fresh timestamp and six passes without skips or retries. In particular, require the mobile account test to sign out, sign back in, restore preferences and delete the account. A previous report stopped at a nonunique text locator. The corrected test selects the exact Sign out button. Do not publish raw test artifacts.
 
 ## Troubleshooting
 

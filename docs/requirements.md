@@ -12,7 +12,7 @@ Apply the [verification matrix](phase-2-verification.md) and [local retention ru
 
 - Accept only invented @example.test identities. Require a verified Firebase subject, one default preference row and a new opaque session after successful authentication.
 - Enforce 24-hour absolute and two-hour idle cutoffs. Reject stale, missing, disabled and revoked identities. Reject unauthorized origins, missing CSRF proof and attempts to supply another owner.
-- Verify that logout revokes the current session. Deletion requires matching reauthentication within five minutes and explicit DELETE confirmation. Check all sessions lose access before provider removal and that interrupted deletion can finish on retry.
+- Verify that logout revokes the current session. Deletion requires matching reauthentication within five minutes and explicit DELETE confirmation. Require a failed provider reauthentication to invalidate a previous deletion grant. Check all sessions lose access before provider removal and that interrupted deletion can finish on retry.
 - Start with UTC, 240 daily minutes, 25/50/90 minute minimum, preferred and maximum sessions and a 10-minute break. Require positive integers, ordered sessions and a daily cap. Preferences cannot grant availability or displace sleep and commitments. Actual protected intervals belong to Phase 3.
 - Preserve the health workflow. Verify account access, refresh, keyboard input, validation, persistence, sign-out and deletion in Chromium. Require green tests, type checks, formatting, lint and build before approval.
 

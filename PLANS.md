@@ -1,6 +1,6 @@
 # SemesterFlow AI delivery plan
 
-**Phase 0 complete** — The project owner approved the planning documents, merged in [PR #1](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) on 2026-12-21. **Phase 1 complete** — The owner approved the foundation and [PR #3](https://github.com/BirGeb23/SemesterFlow-AI/pull/3) merged on 2026-12-21 (EST). Phase 2 implementation is authorized and awaiting verification. Every phase requires separate approval. Routine Git and GitHub work within approved scope follows AGENTS.md. This roadmap alone authorizes no implementation, installations, service configuration or deployment.
+**Phase 0 complete** — The project owner approved the planning documents, merged in [PR #1](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) on 2026-12-21. **Phase 1 complete** — The owner approved the foundation and [PR #3](https://github.com/BirGeb23/SemesterFlow-AI/pull/3) merged on 2026-12-21 (EST). Phase 2 database verification passed. Browser verification and formal approval remain open. Every phase requires separate approval. Routine Git and GitHub work within approved scope follows AGENTS.md. This roadmap alone authorizes no implementation, installations, service configuration or deployment.
 
 [Project overview](README.md) · [Engineering rules](AGENTS.md) · [Architecture](docs/architecture.md) · [Acceptance requirements](docs/requirements.md)
 
@@ -58,8 +58,7 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 **Depends on** Phase 1. Use backend-mediated Firebase emulator exchange and server-managed opaque sessions. See the [verification matrix](docs/phase-2-verification.md) and [local policy](docs/privacy.md). Approve retention and deletion policies before any real student data is stored.
 
 - [x] Add PostgreSQL migrations, verified identity mapping, owner-scoped repositories, profile and preferences.
-- [ ] Run migration tests against an empty disposable PostgreSQL database, mocked authentication tests and two-user isolation tests (FR-PROFILE-01, NFR-AUTH-01, NFR-SESSION-01, NFR-DATA-01).
-
+- [x] Run migration tests against an empty disposable PostgreSQL database, mocked authentication tests and two-user isolation tests (FR-PROFILE-01, NFR-AUTH-01, NFR-SESSION-01, NFR-DATA-01).
 - [ ] Verify registration through deletion and anonymous redirects in Chromium. Rerun the Phase 1 browser suite. Require all quality checks to pass.
 
 **Pass** — Clean migration succeeds, preferences persist, all invalid sessions fail and no cross-user read or write succeeds.

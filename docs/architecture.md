@@ -43,7 +43,7 @@ Run Next.js, FastAPI and PostgreSQL locally. Use synthetic accounts and scripted
 ## How a local account works
 
 1. Next.js renders registration and sign-in forms. A same-origin rewrite forwards identity requests under `/api/v1` to FastAPI on loopback. The Phase 1 status check still contacts the configured public API directly. The account route redirects visitors without a cookie. A cookie alone never authorizes data access.
-2. FastAPI checks the exact browser Origin, a matching CSRF header and cookie, request size and input. Registration, login and reauthentication share a rolling limit of 30 attempts per minute per process. This is for one local developer and resets on restart.
+2. FastAPI restricts emulator origins to loopback and checks the exact browser Origin, a matching CSRF header and cookie, request size and input. Registration, login and reauthentication share a rolling limit of 30 attempts per minute per process. This is for one local developer and resets on restart.
 3. Firebase handles passwords. FastAPI calls the Auth emulator over REST. The Admin SDK checks the returned token in emulator mode. FastAPI checks the demo audience, UID, expiry and email. Emulator evidence is local-only and cannot prove a production identity. Provider tokens are discarded.
 4. PostgreSQL stores durable data. SQLAlchemy translates Python objects to SQL, Psycopg sends it to the local server and Alembic applies versioned schema changes before startup. A transaction groups the user's profile, initial preferences and session. Uncommitted changes roll back on error. An interrupted first sign-up may leave a provider identity that can finish provisioning at sign-in.
 5. FastAPI sends a random 32-byte opaque value in a host-only HttpOnly SameSite=Lax cookie at path /. Secure is enabled for HTTPS. Only local loopback development uses HTTP. The browser sends it automatically. PostgreSQL holds its SHA-256 digest. Rotation replaces the current browser session. Other devices retain their own sessions until revoked.
@@ -58,7 +58,7 @@ Use JSON and the prefix `/api/v1`. For every mutation fetch a fresh CSRF respons
 | GET /auth/csrf | 200 with csrf and matching HttpOnly cookie |
 | POST /auth/register, /auth/login | email and password. 201 or 200 with authenticated true and rotated cookies |
 | POST /auth/logout | Empty JSON object. 204 clears cookies and revokes current session |
-| POST /auth/reauthenticate | Same credentials. 204 grants five minutes to confirm deletion |
+| POST /auth/reauthenticate | Same credentials. 204 grants five minutes to confirm deletion. Rejected or unavailable provider exchanges clear the previous grant |
 | GET /me, PATCH /me | 200 with id, timezone and account_status. Patch accepts only an IANA timezone |
 | GET /me/preferences, PATCH /me/preferences | 200 with all durations. Patch a nonempty subset of daily_limit_minutes, minimum_session_minutes, preferred_session_minutes, maximum_session_minutes, break_minutes |
 | DELETE /me | Send `{"confirmation":"DELETE"}` after reauthentication. 204 when complete or 202 when restricted and pending cleanup |

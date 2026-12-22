@@ -1,0 +1,46 @@
+# Phase 2 security review
+
+Scope is local, synthetic-only identity and storage. See the [privacy policy](privacy.md), [test evidence](phase-2-verification.md) and [Mac setup](local-development.md). No deployment or production identity configuration was reviewed or enabled.
+
+## Findings corrected
+
+- Reauthentication previously left the earlier five-minute deletion authorization usable after an incorrect identity was supplied. A rejected or unavailable provider exchange now clears that grant in a committed transaction. The integration test confirms deletion is refused until successful reauthentication.
+- Emulator configuration previously allowed arbitrary explicitly configured frontend origins. It now limits them to localhost, IPv4 loopback and IPv6 loopback. Production still rejects the emulator.
+- The CSRF endpoint previously reflected arbitrary cookie contents. It now replaces malformed values, and mutations require a 43-character base64url token, matching header and exact configured Origin. Successful authentication rotates the CSRF cookie and session.
+- The browser test for logout matched text in a warning as well as the button. It now selects the exact button by accessible name. The invalidation, return login and permanent deletion assertions remain in place.
+
+## Review evidence and boundaries
+
+FastAPI uses the demo project's loopback Firebase REST exchange and Admin SDK verification. It checks UID, audience, email, expiry and disabled or revoked identities. Emulator tokens are for isolated local use only. The emulator has administrative endpoints accessible to local processes. Use a trusted single-user host, no forwarded ports, no production project or credentials and synthetic accounts only.
+
+Only session digests are stored. The session cookie is host-only, HttpOnly and SameSite=Lax with Secure for HTTPS. Local HTTP and cookies shared across ports require trusted local processes. The owner comes from the session. Tests exercised two independent accounts, denied foreign IDs, invalid and replayed cookies, idle and absolute cutoffs, logout, rollback and cascading deletion. The real-process restart check looked for the generated password, raw session and email in that account's mapped records, captured Uvicorn output and Firebase CLI debug log. No matches were found. Provider tokens are transient. The schema contains no password, email or provider token columns. A tracked-file and client bundle pattern check found no matching credentials. These checks cannot guarantee secrecy in external tools, debugging modes or browser password managers.
+
+The single-process limit is 30 authentication attempts per rolling minute and resets on restart. Duplicate registration and incorrect credentials have the same generic error. Registration success still differs from a duplicate, so account existence cannot be fully hidden with immediate sign-in. Do not enable production enrollment with these controls. Operational limits include local HTTP, in-memory provider accounts, no distributed throttling, and no protection from a malicious local administrator. Cleanup runs at startup and hourly while serving. See [retention rules](privacy.md) for downtime and orphaned test data.
+
+## Firebase CLI dependency audit
+
+Reproduce from the checkout root with the selected Node 24 runtime.
+
+```sh
+(cd tools/firebase && npm ci && npm audit --json)
+(cd tools/firebase && npm ls archiver archiver-utils zip-stream exegesis exegesis-express glob minimatch)
+(cd tools/firebase && npm view firebase-tools version && npm view glob@10 version && npm view minimatch@9 version)
+(cd frontend && npm audit --json)
+```
+
+The Firebase audit returned seven moderate package entries, zero high or critical. The frontend audit returned zero known findings at review time. These results cover their respective npm trees only. The seven Firebase entries represent three advisories propagated through the two paths below.
+
+| Advisory | Affected installed package | First patched version | Reachability in the Auth-only command |
+| --- | --- | --- | --- |
+| [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) · CVE-2026-118773 | glob 10.5.0 | 13.0.7 | Continued asynchronous traversal after cancellation. Both inspected callers use synchronous matching. |
+| [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) · CVE-2026-118764 | minimatch 9.0.9 | 11.0.1 | Resource exhaustion from expensive patterns. No route from submitted account fields to filesystem patterns was identified. |
+| [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) · CVE-2026-140006 | minimatch 9.0.9 | 11.0.8 | Inaccurate escaped literal matching. No use of escape on user input was identified in these callers. |
+
+All paths are development-only. The sole direct dependency is firebase-tools 16.0.1. Everything beneath it is transitive. Both paths end in glob 10.5.0 → minimatch 9.0.9.
+
+- **Archive path** — firebase-tools → archiver 7.0.1 → archiver-utils 5.0.2 → glob. A second edge passes through zip-stream 6.0.1 before archiver-utils. The documented command performs no packaging or deployment. The file expansion helper uses glob.sync.
+- **Controller path** — firebase-tools → exegesis 4.3.0 → glob. The CLI also references exegesis through exegesis-express 4.0.0. The Auth server supplies an object of controllers in firebase-tools/lib/emulator/auth/server.js. The filesystem loader in exegesis/lib/controllers/loadControllers.js uses glob.sync for folder input. The presence of the module does not imply the vulnerable operation runs.
+
+The flagged packages are firebase-tools, archiver, archiver-utils, zip-stream, exegesis, glob and minimatch. The CLI's separate glob 14.0.9 installation does not replace either nested version. The inspected parents require glob ^10.0.0 and ^10.3.10, whose resolved dependency requires minimatch ^9.0.4. The latest available versions in those major lines were 10.5.0 and 9.0.9. No compatible in-range patch was found. The registry's current firebase-tools version was 16.0.1. npm proposed a major downgrade to 13.11.2. No downgrade, forced fix, override or suppression was applied.
+
+**Assessment** — Low expected exposure in the fixed local Auth-only workflow, with seven moderate findings outstanding. This is a scope-specific judgment based on code inspection. Untrusted checkout contents, archive commands, user-supplied glob patterns or changes to controller discovery would change the assessment. Keep tooling isolated, run only from a trusted checkout, avoid archive and deploy commands, stop the emulator after use and rerun the audit before any CLI upgrade or workflow expansion. Prefer a compatible upstream CLI release updating both dependency chains. Recheck both lockfile paths and run all authentication tests before adoption.

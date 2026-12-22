@@ -41,6 +41,12 @@ class Settings(BaseSettings):
                 or "*" in (url.host or "")
             ):
                 raise ValueError("Expected a plain origin without credentials or paths")
+            if self.auth_mode == "emulator" and url.host not in {
+                "localhost",
+                "127.0.0.1",
+                "[::1]",
+            }:
+                raise ValueError("Emulator origins must be loopback")
             if self.app_env == "production" and url.scheme != "https":
                 raise ValueError("Production requires explicit HTTPS origins")
         return self

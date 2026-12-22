@@ -1,3 +1,4 @@
+import re
 import secrets
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -9,7 +10,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.db.models import AuthSession, User
-from app.integrations.firebase import Identity
+from app.integrations.firebase import Identity, Rejected, Unavailable
 from app.repositories.identity import owned_preferences
 from app.schemas.identity import (
     Credentials,
@@ -22,6 +23,7 @@ from app.services.sessions import LIFETIME, digest, issue, request_deletion, res
 
 COOKIE = "sf_session"
 CSRF = "sf_csrf"
+CSRF_FORMAT = re.compile(r"[A-Za-z0-9_-]{43}")
 
 
 class Confirmation(Input):
@@ -34,8 +36,7 @@ def guard(request: Request) -> None:
     token = request.cookies.get(CSRF, "")
     if (
         request.headers.get("origin") not in request.app.state.origins
-        or not token
-        or not token.isascii()
+        or not CSRF_FORMAT.fullmatch(token)
         or not secrets.compare_digest(
             token.encode(), request.headers.get("x-csrf-token", "").encode()
         )
@@ -83,7 +84,9 @@ def cookie(response: Response, request: Request, name: str, value: str) -> None:
 
 @router.get("/auth/csrf")
 def csrf(request: Request, response: Response) -> dict[str, str]:
-    token = request.cookies.get(CSRF) or secrets.token_urlsafe(32)
+    token = request.cookies.get(CSRF, "")
+    if not CSRF_FORMAT.fullmatch(token):
+        token = secrets.token_urlsafe(32)
     cookie(response, request, CSRF, token)
     return {"csrf": token}
 
@@ -130,11 +133,19 @@ def logout(request: Request, response: Response, db: DB) -> None:
 
 
 @router.post("/auth/reauthenticate", status_code=204)
-def reauthenticate(request: Request, data: Credentials, principal: Principal) -> None:
+def reauthenticate(
+    request: Request, data: Credentials, principal: Principal, db: DB
+) -> None:
     request.app.state.limit.check()
     user, session = principal
-    if provider(request).exchange(data, False) != user.firebase_uid:
-        raise HTTPException(401, "Unable to confirm identity.")
+    try:
+        if provider(request).exchange(data, False) != user.firebase_uid:
+            raise Rejected
+    except (Rejected, Unavailable):
+        # A failed attempt must not leave an earlier deletion grant usable.
+        session.reauthenticated_at = None
+        db.commit()
+        raise
     session.reauthenticated_at = datetime.now(UTC)
 
 

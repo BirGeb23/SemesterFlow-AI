@@ -116,6 +116,7 @@ def test_rate_limit() -> None:
 @pytest.mark.parametrize(
     "env,target,mode",
     [
+        ("development", "dev", "emulator"),
         ("production", "dev", "emulator"),
         ("production", "dev", "disabled"),
         ("test", "dev", "emulator"),

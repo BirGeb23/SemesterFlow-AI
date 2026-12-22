@@ -1,6 +1,6 @@
 # SemesterFlow AI architecture
 
-**Proposed design · Phase 0**
+**Phase 1 foundation and proposed academic architecture**
 
 [Overview](../README.md) · [Requirements and tests](requirements.md) · [Delivery plan](../PLANS.md)
 
@@ -142,6 +142,10 @@ Before provider integration, review Gemini model selection, usage limits and dat
 No arbitrary SQL, shell, URL fetching or approval tools. Edits produce a new validated proposal. An internal plan requires its own activation even after approval of its input data. Gemini outages leave manual academic records, scheduling and recovery operational.
 
 ## HTTP contract
+
+Phase 1 implements public `GET /api/v1/health` as a liveness check. It returns HTTP 200 and `{"status":"ok","service":"semesterflow-api"}` without checking a database or identity provider. The frontend checks the response and offers retry on failure. CORS restricts browser reads to configured origins. It does not authenticate callers.
+
+The following conventions apply to future protected routes.
 
 Use JSON under `/api/v1` with multipart PDF uploads, ISO 8601 timestamps with offsets, cursor pagination and bounded page sizes. Publish OpenAPI from FastAPI schemas. Resolve the verified server session and derive ownership from its subject. Reject missing, expired or revoked sessions and invalid mutation protections. Never accept an owner ID as authorization.
 

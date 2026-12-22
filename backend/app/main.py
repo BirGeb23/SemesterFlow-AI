@@ -1,17 +1,97 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
+import anyio
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app.api.v1.identity import router as identity_router
 from app.api.v1.router import router
 from app.core.config import Settings
+from app.db.connection import connect
+from app.integrations.firebase import Emulator, Rejected, Unavailable
+from app.services.sessions import LoginLimit, maintain
+
+
+def cleanup(app: FastAPI) -> None:
+    try:
+        with Session(app.state.engine) as db:
+            maintain(db, app.state.provider, datetime.now(UTC))
+    except SQLAlchemyError:
+        logging.warning("Local database unavailable during identity cleanup")
+
+
+async def hourly(app: FastAPI) -> None:
+    while True:
+        await anyio.to_thread.run_sync(cleanup, app)
+        await anyio.sleep(3600)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    if not hasattr(app.state, "engine"):
+        yield
+        return
+    try:
+        async with anyio.create_task_group() as group:
+            group.start_soon(hourly, app)
+            yield
+            group.cancel_scope.cancel()
+    finally:
+        app.state.engine.dispose()
+        app.state.provider.close()
 
 
 def create_app() -> FastAPI:
     settings = Settings()
-    app = FastAPI(title="SemesterFlow AI", version="0.1.0")
+    app = FastAPI(title="SemesterFlow AI", version="0.2.0", lifespan=lifespan)
+    app.state.origins = [str(url).rstrip("/") for url in settings.cors_allowed_origins]
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[str(url).rstrip("/") for url in settings.cors_allowed_origins],
+        allow_origins=app.state.origins,
         allow_methods=["GET"],
     )
     app.include_router(router)
+    if settings.auth_mode == "emulator":
+        app.state.engine = connect(settings)
+        app.state.provider = Emulator()
+        app.state.limit = LoginLimit()
+        app.include_router(identity_router, prefix="/api/v1")
+
+    @app.middleware("http")
+    async def privacy(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            size = request.headers.get("content-length", "")
+            if not size.isdigit() or len(size) > 5 or int(size) > 8192:
+                return JSONResponse(
+                    {"detail": "Expected a small request body."}, status_code=413
+                )
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # Never echo the submitted credentials in a 422 response.
+        return JSONResponse({"detail": "Check your input."}, status_code=422)
+
+    @app.exception_handler(Rejected)
+    async def denied(request: Request, exc: Rejected) -> JSONResponse:
+        return JSONResponse({"detail": "Authentication failed."}, status_code=401)
+
+    @app.exception_handler(SQLAlchemyError)
+    @app.exception_handler(Unavailable)
+    async def unavailable(request: Request, exc: Exception) -> JSONResponse:
+        return JSONResponse(
+            {"detail": "Service temporarily unavailable."}, status_code=503
+        )
+
     return app

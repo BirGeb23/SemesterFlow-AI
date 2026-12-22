@@ -1,6 +1,6 @@
 # SemesterFlow AI architecture
 
-**Phase 1 foundation and proposed academic architecture**
+**Phase 2 identity and proposed academic architecture**
 
 [Overview](../README.md) · [Requirements and tests](requirements.md) · [Delivery plan](../PLANS.md)
 
@@ -38,9 +38,32 @@ flowchart LR
 
 ## Local development and identity
 
-Run Next.js, FastAPI and PostgreSQL locally. Use synthetic accounts and scripted provider responses so the manual prototype needs no paid service, cloud project or live model. Keep development, test and production configuration separate. Ignore local secret files, supply only placeholders in a future `.env.example`, and validate settings at startup. Fail closed for missing required identity settings or a test identity adapter outside local development and tests. Missing optional AI settings disable AI features with a clear message. Never expose keys through public build variables.
+Run Next.js, FastAPI and PostgreSQL locally. Use synthetic accounts and scripted provider responses so the manual prototype needs no paid service, cloud project or live model. Keep development, test and production configuration separate. Ignore local secret files, supply only placeholders in `.env.example`, and validate settings at startup. Fail closed for missing required identity settings or a test identity adapter outside local development and tests. Missing optional AI settings disable AI features with a clear message. Never expose keys through public build variables.
 
-Prefer a server-managed session. Before Phase 2, choose the exact Firebase sign-in exchange and document trust boundaries. The backend verifies identity evidence, maps its subject to a user and authorizes each object on each request. Keep provider credentials and tokens on the server. The proposed browser contract uses an opaque session identifier in an HttpOnly, Secure, SameSite cookie, with CSRF protection on mutations. Rotate the session at sign-in, enforce expiry and invalidate it on logout or revocation. Keep session values out of JavaScript, URLs and logs. A session proves identity only. It never constitutes approval of a proposed change.
+## How a local account works
+
+1. Next.js renders registration and sign-in forms. A same-origin rewrite forwards identity requests under `/api/v1` to FastAPI on loopback. The Phase 1 status check still contacts the configured public API directly. The account route redirects visitors without a cookie. A cookie alone never authorizes data access.
+2. FastAPI checks the exact browser Origin, a matching CSRF header and cookie, request size and input. Registration, login and reauthentication share a rolling limit of 30 attempts per minute per process. This is for one local developer and resets on restart.
+3. Firebase handles passwords. FastAPI calls the Auth emulator over REST. The Admin SDK checks the returned token in emulator mode. FastAPI checks the demo audience, UID, expiry and email. Emulator evidence is local-only and cannot prove a production identity. Provider tokens are discarded.
+4. PostgreSQL stores durable data. SQLAlchemy translates Python objects to SQL, Psycopg sends it to the local server and Alembic applies versioned schema changes before startup. A transaction groups the user's profile, initial preferences and session. Uncommitted changes roll back on error. An interrupted first sign-up may leave a provider identity that can finish provisioning at sign-in.
+5. FastAPI sends a random 32-byte opaque value in a host-only HttpOnly SameSite=Lax cookie at path /. Secure is enabled for HTTPS. Only local loopback development uses HTTP. The browser sends it automatically. PostgreSQL holds its SHA-256 digest. Rotation replaces the current browser session. Other devices retain their own sessions until revoked.
+6. Every protected request checks expiry, last activity, revocation, owner status and Firebase account validity. A locked owner row serializes changes. FastAPI derives the profile and preferences from that owner. The session establishes identity and never authorizes future academic or external changes. See [retention and deletion](privacy.md).
+
+## Identity API
+
+Use JSON and the prefix `/api/v1`. For every mutation fetch a fresh CSRF response and send its value in `X-CSRF-Token`, with cookies and the exact configured browser Origin. Responses use no-store. Only the explicit local emulator mode registers these routes.
+
+| Method and path | Body or result |
+| --- | --- |
+| GET /auth/csrf | 200 with csrf and matching HttpOnly cookie |
+| POST /auth/register, /auth/login | email and password. 201 or 200 with authenticated true and rotated cookies |
+| POST /auth/logout | Empty JSON object. 204 clears cookies and revokes current session |
+| POST /auth/reauthenticate | Same credentials. 204 grants five minutes to confirm deletion |
+| GET /me, PATCH /me | 200 with id, timezone and account_status. Patch accepts only an IANA timezone |
+| GET /me/preferences, PATCH /me/preferences | 200 with all durations. Patch a nonempty subset of daily_limit_minutes, minimum_session_minutes, preferred_session_minutes, maximum_session_minutes, break_minutes |
+| DELETE /me | Send `{"confirmation":"DELETE"}` after reauthentication. 204 when complete or 202 when restricted and pending cleanup |
+
+Identity failures return a safe detail message. Expect 401 for denied authentication, 403 for missing mutation proof or stale confirmation, 413 for invalid body length or more than 8192 bytes, 422 for invalid input, 429 for rate limits and 503 for provider or storage unavailability. The broader error format below is planned.
 
 ## Proposed relational model
 
@@ -48,8 +71,9 @@ Use UUID primary keys, foreign keys, indexed owner and deadline lookups, nonnega
 
 | Entity | Relationships and important attributes |
 | --- | --- |
-| users | Unique verified identity subject, timezone and planning revision. No student number required. |
-| student_preferences | At most one per user. Daily study limit, block bounds, required break policy and preferred hours. |
+| users | Unique Firebase UID, UUID primary key, time zone, indexed account status, timestamps and planning revision. No student number required. |
+| student_preferences | One per provisioned user with cascading owner primary key. Daily limit, block bounds, preferred duration and required break. Preferred hours are deferred. |
+| auth_sessions | Many per user with cascading indexed owner key, unique token digest, creation and reauthentication times, indexed last activity, expiry and revocation. |
 | academic_terms | Many per user. Label and start/end dates, potentially overlapping. |
 | courses | Many per term. Student-defined name and optional code. |
 | assignments | Many per course. Title, due instant, priority, estimate, status and revision. |
@@ -172,4 +196,4 @@ Use separate, revocable OAuth consent and minimal scopes. Show exact additions, 
 
 ## Open decisions
 
-Before each affected phase, settle identity flow and server-side secret handling, retention and deletion windows, scheduling horizon and break defaults, risk thresholds, upload limits, Gemini model and data-processing terms, and evaluation targets. Defer calendar scopes and deployment infrastructure to separate reviews.
+Before each affected phase, review production identity, server-side secret handling, retention and deletion windows, scheduling horizon and break defaults, risk thresholds, upload limits, Gemini model and data-processing terms, and evaluation targets. Defer calendar scopes and deployment infrastructure to separate reviews.

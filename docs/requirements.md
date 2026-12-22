@@ -2,9 +2,19 @@
 
 [Overview](../README.md) · [Architecture](architecture.md) · [Phase gates](../PLANS.md)
 
-**Status** — Acceptance contract. Phase 1 verification is tracked in [PLANS.md](../PLANS.md). Product outcomes remain unmeasured.
+**Status** — Acceptance contract. Phase 1 and Phase 2 verification is tracked in [PLANS.md](../PLANS.md). Product outcomes remain unmeasured.
 
 SemesterFlow AI is an intelligent academic execution and recovery agent for students across universities and majors. It should reduce the time students spend coordinating coursework and help them recognize unrealistic workloads early. Academic Recovery Mode is the signature feature. Students should be able to resume work after disruption without rebuilding an entire plan or sacrificing sleep.
+
+## Phase 2 gate
+
+Apply the [verification matrix](phase-2-verification.md) and [local retention rules](privacy.md) to the profile and security requirements below. Exercise real PostgreSQL and the Firebase Authentication Emulator together. A database double alone cannot satisfy this gate.
+
+- Accept only invented @example.test identities. Require a verified Firebase subject, one default preference row and a new opaque session after successful authentication.
+- Enforce 24-hour absolute and two-hour idle cutoffs. Reject stale, missing, disabled and revoked identities. Reject unauthorized origins, missing CSRF proof and attempts to supply another owner.
+- Verify that logout revokes the current session. Deletion requires matching reauthentication within five minutes and explicit DELETE confirmation. Check all sessions lose access before provider removal and that interrupted deletion can finish on retry.
+- Start with UTC, 240 daily minutes, 25/50/90 minute minimum, preferred and maximum sessions and a 10-minute break. Require positive integers, ordered sessions and a daily cap. Preferences cannot grant availability or displace sleep and commitments. Actual protected intervals belong to Phase 3.
+- Preserve the health workflow. Verify account access, refresh, keyboard input, validation, persistence, sign-out and deletion in Chromium. Require green tests, type checks, formatting, lint and build before approval.
 
 ## Core MVP acceptance scenarios
 

@@ -2,7 +2,11 @@
 
 SemesterFlow AI is an intelligent academic execution and recovery agent for university students across institutions and majors. It aims to save planning time, show when coursework exceeds available hours, and help students recover when life interrupts their plans.
 
-**Status** — [Phase 0 planning](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) is complete. The Phase 1 connection check passed [verification](PLANS.md#phase-1--foundation), including two runs of each Playwright scenario. [Phase 1](https://github.com/BirGeb23/SemesterFlow-AI/pull/3) is approved, merged and complete. Academic features and integrations below are planned.
+**Status** — [Phase 0 planning](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) is complete. The Phase 1 connection check passed [verification](PLANS.md#phase-1--foundation), including two runs of each Playwright scenario. [Phase 1](https://github.com/BirGeb23/SemesterFlow-AI/pull/3) is approved, merged and complete. Phase 2 is implemented on the development branch with live PostgreSQL and Chromium verification pending. Academic features remain planned.
+
+## Local accounts and storage
+
+Follow the [Mac setup and verification guide](docs/local-development.md) to start PostgreSQL 17, migrate the isolated databases and run the Firebase Authentication Emulator. Use only synthetic accounts. See the [privacy rules](docs/privacy.md), [identity walkthrough](docs/architecture.md#how-a-local-account-works) and [verification record](docs/phase-2-verification.md). The simpler setup below runs the public health check with authentication disabled.
 
 [Project repository on GitHub](https://github.com/BirGeb23/SemesterFlow-AI)
 
@@ -42,6 +46,8 @@ Expect HTTP 200 and `{"status":"ok","service":"semesterflow-api"}`. Open [localh
 
 ### Quality checks
 
+The full suite requires the [Phase 2 services and migrations](docs/local-development.md). For a health-only run without them, select `uv run --frozen pytest tests/test_config.py tests/test_health.py` and `npm run test:e2e -- connectivity.spec.ts`. These subsets cannot establish Phase 2 acceptance.
+
 From the repository root, with Node 24 selected and both dependency sets installed, run the following commands. Keep ports 3100 and 8100 free for Playwright. Development uses 3000 and 8000.
 
 ```sh
@@ -63,7 +69,7 @@ npm run test:e2e
 
 Playwright builds Next.js into `.next-e2e`, starts its own frontend (localhost:3100) and FastAPI (127.0.0.1:8100), and stops them after the run. It refuses to reuse existing listeners. The first browser scenario holds the initial request while checking loading and the disabled button, then sends it to the real API and verifies a keyboard recheck. The mobile scenario simulates a refused connection, removes the interception and retries against FastAPI. The HTTP-only test checks both servers and CORS.
 
-For repeat verification from `frontend/`, run `npm run test:e2e -- --repeat-each=2 --reporter=list,html` with `PLAYWRIGHT_HTML_OPEN=never`. Expect six passes. View the local report with `npx playwright show-report`. If Chromium reports `MachPortRendezvousServer` permission denied before page creation, run the command in a permitted Mac Terminal session. No security settings need changing. A missing executable instead calls for the project-scoped browser install above. An HTTP-only pass does not verify the browser scenarios.
+For repeat verification from `frontend/`, run `npm run test:e2e -- connectivity.spec.ts --repeat-each=2 --reporter=list,html` with `PLAYWRIGHT_HTML_OPEN=never`. Expect six passes. View the local report with `npx playwright show-report`. If Chromium reports `MachPortRendezvousServer` permission denied before page creation, run the command in a permitted Mac Terminal session. No security settings need changing. A missing executable instead calls for the project-scoped browser install above. An HTTP-only pass does not verify the browser scenarios.
 
 ## Academic Recovery Mode
 
@@ -87,7 +93,7 @@ Students can reject a proposal without disturbing their active schedule. Accepti
 
 ## How it will work
 
-A Next.js and TypeScript interface will call a modular Python FastAPI backend backed by PostgreSQL. Firebase Authentication will establish identity. Gemini will interpret documents and suggest steps or effort estimates. Validated, student-confirmed inputs will feed deterministic Python calculations for workload, feasibility, scheduling and recovery. Manual planning will remain available during model outages.
+The Next.js interface calls FastAPI. Local identity uses the Firebase Authentication Emulator and PostgreSQL. Gemini will interpret documents and suggest steps or effort estimates. Validated, student-confirmed inputs will feed deterministic Python calculations for workload, feasibility, scheduling and recovery. Manual planning will remain available during model outages.
 
 The first evaluation will compare ordinary planning and recovery time against manual workflows, check extraction and scheduling against labeled examples, and measure satisfaction and repeat use with consent. These are proposed measures with no results yet.
 
@@ -99,7 +105,7 @@ The first evaluation will compare ordinary planning and recovery time against ma
 | Phase 6 | Record progress, miss a session and compare a revised plan with the original, without Gemini. |
 | Phase 8 | Review syllabus imports, edit suggested steps and request recovery through the agent. |
 
-Local development will use local PostgreSQL, isolated test identities and simulated provider responses. Early prototypes require no paid infrastructure. A planned session reserves time. Only recorded work counts as progress, and the student confirms completion. A schedule cannot guarantee an academic outcome.
+Tests use isolated databases, synthetic identities and simulated provider responses alongside emulator checks. Early prototypes require no paid infrastructure. A planned session reserves time. Only recorded work counts as progress, and the student confirms completion. A schedule cannot guarantee an academic outcome.
 
 ## Project guide
 

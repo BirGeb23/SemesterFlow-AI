@@ -46,7 +46,7 @@ Develop locally without mandatory paid services. Use local PostgreSQL, synthetic
 - [x] Run type checking, linting, formatting, Pytest health tests, Vitest rendering tests, the production build, Playwright HTTP checks and configuration and secret checks (NFR-SECRET-01, NFR-ENV-01).
 - [ ] Pass both Playwright Chromium scenarios. macOS denied browser startup before assertions ran. The separate in-app browser check verified the unavailable state, retry after starting FastAPI, keyboard recheck and mobile layout.
 
-**Evidence** — A clean installation from both lockfiles passed eight Pytest tests, seven Vitest tests and one Playwright HTTP contract test. The build and client asset scan passed. See [local verification instructions](README.md) to rerun the outstanding browser checks. Phase 2 remains outside scope.
+**Evidence** — A clean installation from both lockfiles passed eight Pytest tests, seven Vitest tests and one Playwright HTTP contract test. The isolated server rerun passed the HTTP check twice and released both ports. All four Chromium attempts failed at macOS Mach port registration before page creation. The build and client asset scan passed. See [local verification instructions](README.md) to rerun the outstanding browser checks. Phase 2 remains outside scope.
 
 **Pass** — Clean setup starts both applications, health returns HTTP 200 with the expected schema, the UI displays the result, and all checks pass with zero detected credential exposure.
 

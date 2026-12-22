@@ -42,7 +42,7 @@ Expect HTTP 200 and `{"status":"ok","service":"semesterflow-api"}`. Open [localh
 
 ### Quality checks
 
-Stop local servers first. From the repository root, with Node 24 selected, run the following commands.
+From the repository root, with Node 24 selected and both dependency sets installed, run the following commands. Keep ports 3100 and 8100 free for Playwright. Development uses 3000 and 8000.
 
 ```sh
 cd backend
@@ -61,7 +61,9 @@ npx playwright install chromium --only-shell
 npm run test:e2e
 ```
 
-The end-to-end command builds the local production frontend and starts both servers. It checks the HTTP contract, browser connection, keyboard recheck, mobile failure and retry. If the OS denies Chromium startup, run the suite in a permitted local environment without changing security settings. To exercise just the HTTP contract run `npm run test:e2e -- --grep 'local servers'`. This subset leaves browser verification pending.
+Playwright builds Next.js into `.next-e2e`, starts its own frontend (localhost:3100) and FastAPI (127.0.0.1:8100), and stops them after the run. It refuses to reuse existing listeners. The first browser scenario holds the initial request while checking loading and the disabled button, then sends it to the real API and verifies a keyboard recheck. The mobile scenario simulates a refused connection, removes the interception and retries against FastAPI. The HTTP-only test checks both servers and CORS.
+
+For repeat verification from `frontend/`, run `npm run test:e2e -- --repeat-each=2 --reporter=list,html` with `PLAYWRIGHT_HTML_OPEN=never`. Expect six passes. View the local report with `npx playwright show-report`. If Chromium reports `MachPortRendezvousServer` permission denied before page creation, run the command in a permitted Mac Terminal session. No security settings need changing. A missing executable instead calls for the project-scoped browser install above. An HTTP-only pass does not verify the browser scenarios.
 
 ## Academic Recovery Mode
 

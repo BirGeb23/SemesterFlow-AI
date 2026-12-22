@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-const health = "http://127.0.0.1:8000/api/v1/health";
+import { health, webOrigin } from "./servers";
 
 test("renders the live API result and supports keyboard recheck", async ({
   page,
@@ -9,10 +9,28 @@ test("renders the live API result and supports keyboard recheck", async ({
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text());
   });
+  // Hold the first real request until the loading state has been observed.
+  const pending = page.waitForRequest(health);
+  const gate = Promise.withResolvers<void>();
+  await page.route(
+    health,
+    async (route) => {
+      await gate.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   const result = page.waitForResponse(
     (r) => r.url() === health && r.status() === 200,
   );
-  await page.goto("/");
+  try {
+    await page.goto("/");
+    await pending;
+    await expect(page.getByRole("status")).toContainText("Checking connection");
+    await expect(page.getByRole("button")).toBeDisabled();
+  } finally {
+    gate.resolve();
+  }
   expect(await (await result).json()).toEqual({
     status: "ok",
     service: "semesterflow-api",
@@ -49,12 +67,10 @@ test("local servers expose the expected public contract", async ({
   expect(web.status()).toBe(200);
   expect(await web.text()).toContain("System status");
   const api = await request.get(health, {
-    headers: { Origin: "http://localhost:3000" },
+    headers: { Origin: webOrigin },
   });
   expect(api.status()).toBe(200);
-  expect(api.headers()["access-control-allow-origin"]).toBe(
-    "http://localhost:3000",
-  );
+  expect(api.headers()["access-control-allow-origin"]).toBe(webOrigin);
   expect(await api.json()).toEqual({
     status: "ok",
     service: "semesterflow-api",

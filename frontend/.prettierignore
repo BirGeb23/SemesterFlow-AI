@@ -3,3 +3,4 @@ next-env.d.ts
 test-results
 playwright-report
 package-lock.json
+.next-e2e

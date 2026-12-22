@@ -82,7 +82,7 @@ test("register, persist settings, sign out, sign in and permanently delete", asy
     await expect(page.getByRole("status")).toHaveText("Time zone saved.");
     await page.reload();
     await expect(page.getByLabel("Required break")).toHaveValue("15");
-    await page.getByText("Sign out").click();
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await expect(page).toHaveURL("/login");
     expect((await page.request.get("/api/v1/me")).status()).toBe(401);
     await fillIdentity(page, email, password);

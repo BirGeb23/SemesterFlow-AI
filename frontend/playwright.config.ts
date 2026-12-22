@@ -11,11 +11,14 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `uv run --frozen uvicorn app.main:create_app --factory --host 127.0.0.1 --port ${apiPort}`,
+      command: `uv run --frozen uvicorn --no-access-log app.main:create_app --factory --host 127.0.0.1 --port ${apiPort}`,
       cwd: "../backend",
       url: health,
       env: {
         APP_ENV: "test",
+        AUTH_MODE: "emulator",
+        DB_TARGET: "e2e",
+        FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099",
         CORS_ALLOWED_ORIGINS: JSON.stringify([webOrigin]),
       },
       reuseExistingServer: false,

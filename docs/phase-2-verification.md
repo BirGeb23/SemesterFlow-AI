@@ -1,6 +1,6 @@
 # Phase 2 verification record
 
-**Pending a successful corrected Chromium run and owner review.** See the [Mac runbook](local-development.md) and [security assessment](phase-2-security.md). This record supersedes the earlier offline-only database results.
+**Technical checks passed. Owner risk decision and approval pending.** See the [Mac runbook](local-development.md) and [security assessment](phase-2-security.md). This record supersedes the earlier offline-only database results.
 
 ## Results on the feature branch
 
@@ -13,20 +13,28 @@
 
 ## Chromium and HTTP evidence
 
-The restricted runner passed both HTTP cases and failed all four browser launches at macOS MachPortRendezvousServer registration. This persisted after reinstalling from the lock and checking the shell binary. The Mac Terminal HTML report recorded five passes, one failure, no skips and no flaky results in 7.7 seconds. The account test reached the saved preference after reload, then stopped because Sign out matched a warning and a button. The test now uses an exact role and name. The prior report cannot verify the fix.
+The corrected Mac HTML report began December 21, 2026 at 23:59:53 EST and finished in 11.039 seconds. It contains 12 passes for six scenarios repeated twice, with no failures, skips, retries or flaky outcomes. Each result has one successful attempt at retry index zero. Both account runs in the report's step list show the exact Sign out button locator introduced by commit `14d0839`. This supersedes the earlier five-pass report. The report has no embedded Git hash. Its timestamp follows the fix, and the branch's test and application code remained unchanged during the final review.
 
-| Scenario | Mac report |
-| --- | --- |
-| Same-origin proxy, session and CSRF | Pass |
-| Missing and invalid session redirects | Pass |
-| Mobile registration, preferences, sign-out, login and deletion | Failed at Sign out. Corrected rerun pending |
-| Live health and keyboard recheck | Pass |
-| Mobile network failure then retry | Pass |
-| Local server contract and CORS | Pass |
+| Scenario | First run | Second run |
+| --- | ---: | ---: |
+| Same-origin proxy, session and CSRF | 58 ms | 40 ms |
+| Missing and invalid session redirects | 560 ms | 277 ms |
+| Mobile registration, preferences, sign-out, login and deletion | 948 ms | 898 ms |
+| Live health and keyboard recheck | 261 ms | 266 ms |
+| Mobile network failure then retry | 235 ms | 259 ms |
+| Local server contract and CORS | 36 ms | 33 ms |
+
+Local report `frontend/playwright-report/index.html` had SHA-256 `55847050d331f0c8812416e3d99300b9f8beafd14fe919c34597ffc3157c304f` at inspection. Keep it out of Git. The equivalent repeat command from frontend is `PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --repeat-each=2 --reporter=list,html`.
+
+The separate restricted-runner command `npm run test:e2e -- --reporter=list --output=../.tools/final-p2-browser` passed both HTTP cases. macOS denied MachPortRendezvousServer registration before all four Chromium scenarios opened a page. The browser evidence above comes from the saved Mac report. No permission changes were made to work around this restriction.
+
+The final regression run passed 28 backend and 10 frontend cases plus lint, format, type, lock, database drift and production build checks. Together with the Mac report this covers 44 distinct automated cases and 50 successful executions counting both Playwright repetitions. The separate restricted rerun is excluded from those totals.
+
+For an additional expiry check, the in-app browser loaded a synthetic profile through Next.js on 3191 and FastAPI on 8100. Only that account's session timestamps in semesterflow_e2e were adjusted to represent 121 minutes idle within its absolute lifetime. Reloading /account redirected to /login and displayed Sign in. The disposable identity and associated rows were removed. All three private databases were at revision 0001 with zero application rows. Playwright uses separate browser contexts, generated test identities, a dedicated database and servers that refuse to reuse existing listeners.
 
 ## Acceptance checklist
 
-Pass describes the stated test scope. Partial requires additional verification. Blocked indicates that the required environment prevented execution.
+Checks 01–29 cover technical evidence. Check 30 requires an explicit owner decision.
 
 | Check | Result | Evidence or remaining check |
 | --- | --- | --- |
@@ -51,15 +59,15 @@ Pass describes the stated test scope. Partial requires additional verification. 
 | 19 Profile and preference persistence | Pass | Fresh application instance and independent Uvicorn restart |
 | 20 Invalid preferences | Pass | Invalid zone, zero break and inverted durations rejected |
 | 21 Reload after changes | Pass | Mac report reached sign-out after verifying saved break on reload |
-| 22 Expired session UX | Partial | Real expiry returns 401. Browser redirected with invalid cookie. Timed idle browser check remains manual |
+| 22 Expired session UX | Pass | Browser redirected after the isolated session exceeded the idle limit |
 | 23 Keyboard and mobile | Pass | Keyboard recheck and mobile retry passed in Mac report |
 | 24 Automated API and UI tests | Pass | 28 of 28 Pytest, 10 of 10 Vitest |
-| 25 Chromium authentication | Partial | Redirects passed. Corrected lifecycle test needs Mac rerun |
+| 25 Chromium authentication | Pass | Both corrected Mac lifecycle runs and both redirect runs passed |
 | 26 Foundation regression | Pass | Foundation unit, browser and HTTP scenarios passed |
 | 27 Static checks | Pass | Lint, formatting and type checks in both applications |
 | 28 Production build | Pass | Next.js generated the application and proxy |
 | 29 Reproducible setup | Pass | Locked dependencies, private PostgreSQL, emulator and production web stack started |
-| 30 Review and approval | Pending | Keep the feature PR unmerged until verification and explicit approval |
+| 30 Review and approval | Pending | Keep PR #5 in draft pending the owner’s CLI risk decision and separate merge approval |
 
 ## Manual verification after automation
 

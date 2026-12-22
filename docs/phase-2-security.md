@@ -2,6 +2,18 @@
 
 Scope is local, synthetic-only identity and storage. See the [privacy policy](privacy.md), [test evidence](phase-2-verification.md) and [Mac setup](local-development.md). No deployment or production identity configuration was reviewed or enabled.
 
+## Decision required
+
+The owner has not accepted the three moderate advisories. Temporary acceptance is reasonable only for the trusted local Auth emulator with synthetic data and the safeguards below. Reassess before any CLI change, archive or deployment use, untrusted input expansion or real account onboarding. Keep PR #5 in draft while this decision is open.
+
+## Application dependency and artifact boundary
+
+On December 22, 2026 the fresh tooling audit still reported seven moderate package entries and the frontend audit reported zero. Registry checks still showed firebase-tools 16.0.1, glob 10.5.0 and minimatch 9.0.9 as the latest CLI and applicable nested major versions. All three advisories below are moderate and affect both development-only paths. No compatible update was available.
+
+- In frontend, `npm ls --omit=dev firebase-tools glob minimatch archiver archiver-utils zip-stream exegesis` returned an empty tree. In backend, `uv tree --frozen --no-dev` includes the Python Firebase Admin SDK. It has no Node CLI dependency.
+- Nine Next.js production file traces contained 1,254 distinct file references. None referenced the CLI, either affected path or tools/firebase. A supplementary search across 180 generated JS and JSON files outside the build cache found no CLI path or affected package version marker.
+- These checks cover the current application dependencies and local build output. No deployment package, image or production environment exists to inspect. Future packaging should allowlist application outputs, exclude tools/firebase and local development directories, then verify the actual artifact before release.
+
 ## Findings corrected
 
 - Reauthentication previously left the earlier five-minute deletion authorization usable after an incorrect identity was supplied. A rejected or unavailable provider exchange now clears that grant in a committed transaction. The integration test confirms deletion is refused until successful reauthentication.

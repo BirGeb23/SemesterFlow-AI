@@ -1,6 +1,6 @@
 # SemesterFlow AI delivery plan
 
-**Phase 0 complete** — The project owner approved the planning documents, merged in [PR #1](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) on 2026-12-21. Phase 1 verification passed. The foundation [pull request](https://github.com/BirGeb23/SemesterFlow-AI/pull/3) awaits owner approval. Every phase requires separate approval. Routine Git and GitHub work within approved scope follows AGENTS.md. This roadmap alone authorizes no implementation, installations, service configuration or deployment.
+**Phase 0 complete** — The project owner approved the planning documents, merged in [PR #1](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) on 2026-12-21. **Phase 1 complete** — The owner approved the foundation and [PR #3](https://github.com/BirGeb23/SemesterFlow-AI/pull/3) merged on 2026-12-21 (EST). Phase 2 implementation awaits approval. Every phase requires separate approval. Routine Git and GitHub work within approved scope follows AGENTS.md. This roadmap alone authorizes no implementation, installations, service configuration or deployment.
 
 [Project overview](README.md) · [Engineering rules](AGENTS.md) · [Architecture](docs/architecture.md) · [Acceptance requirements](docs/requirements.md)
 

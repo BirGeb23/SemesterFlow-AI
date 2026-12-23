@@ -87,6 +87,10 @@ Use a separate fresh synthetic student for each exercise. For both exercises set
 3. Open Schedule → Planning horizon → 2 days → Generate preview. Expect Task B at 09:00–09:40 followed by Task A at 09:50–10:50. Verify 100 minutes scheduled, zero known unplaced, zero unknown estimates and complete status.
 4. Activate, reload and confirm the same times. Verify the assignments still require 60 and 40 minutes. Delete only the disposable test student when finished.
 
+### Consolidating two fragments
+
+Use the preferences above on a fresh synthetic account. In Courses add independent tasks A (50 minutes) and B (25 minutes) due tomorrow at 11:10 UTC. In Availability add two available windows tomorrow from 09:00 to 09:25 and 09:35 to 10:25 UTC. Generate a two-day preview. Expect B first, ten minutes of rest and A second, 75 scheduled and zero outstanding. Activate and reload to verify persistence. This exercise is optional following the successful owner review.
+
 ### Full and partial review
 
 1. Use the full authenticated setup above and a synthetic student. Choose UTC in Account. For an easy example, use tomorrow's UTC date and weekday, even if your local weekday is different.
@@ -119,7 +123,7 @@ PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --reporter=list,html
 npx --no-install playwright show-report
 ```
 
-Expect 75 backend passes, 17 frontend passes and 14 Playwright passes per run. Use the repeated command below for 28 executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
+Expect 82 backend passes, 17 frontend passes and 14 Playwright passes per run. Use the repeated command below for 28 executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
 
 ## Repeat just the Chromium and HTTP checks
 

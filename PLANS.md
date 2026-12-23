@@ -75,13 +75,13 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 ## Phase 4 — Deterministic scheduling
 
-**Depends on** Phase 3. [Phase 4 implementation and verification](docs/phase-4.md) in [PR #7](https://github.com/BirGeb23/SemesterFlow-AI/pull/7). Awaiting personal review and separate merge authorization.
+**Depends on** Phase 3. [Phase 4 implementation and verification](docs/phase-4.md) in [PR #7](https://github.com/BirGeb23/SemesterFlow-AI/pull/7). **Phase 4 complete effective on merge** after successful personal review and satisfaction of the authorized verification conditions.
 
 - [x] Implement interval normalization, placement, independent constraint validation, drafts and transactional activation.
 - [x] Run frozen-clock Pytest cases, timezone and interval fixtures, concurrent activation tests and browser preview/rejection flows (FR-PLAN-01, FR-PLAN-02, FR-PLAN-03, FR-PLAN-04, FR-PLAN-05, FR-WORK-02, FR-WORK-03, FR-WORK-05, NFR-TIME-01, NFR-STATE-01).
 - [x] In Playwright, create a course and assignment, enter an estimate and availability, generate and review sessions, activate, reload and verify the saved schedule. Advance the test clock without recording progress and verify demand is unchanged.
 
-**Pass** — All known feasible baseline cases place 100% of demand on time. The two-window shortage fixture places 120 of 180 minutes. The unequal-window regression places 100 of 100 minutes. Empty or incomplete results fail feasible fixtures. Identical inputs yield identical allocations. Zero hard violations, zero unexplained missing minutes and at most one active plan per student across the test suite.
+**Pass** — All known feasible baseline cases place 100% of demand on time. The two-window shortage fixture places 120 of 180 minutes. The unequal-window regression places 100 of 100 minutes. All 85 feasible two-window inputs complete and all 20 restricted cases respect daily limits. Empty or incomplete results fail feasible fixtures. Identical inputs yield identical allocations. Zero hard violations, zero unexplained missing minutes and at most one active plan per student across the test suite.
 
 ## Phase 5 — Workload and deadline risk
 

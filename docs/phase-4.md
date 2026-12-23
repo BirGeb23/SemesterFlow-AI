@@ -1,6 +1,6 @@
 # Phase 4 · Deterministic scheduling
 
-[PR #7](https://github.com/BirGeb23/SemesterFlow-AI/pull/7) awaits personal review and separate merge authorization. See [Mac setup and commands](local-development.md), [manual exercise](local-development.md#try-phase-4) and [privacy rules](privacy.md). Synthetic local testing only.
+[PR #7](https://github.com/BirGeb23/SemesterFlow-AI/pull/7) records Phase 4 acceptance effective on merge after all checks pass. The owner successfully reviewed generation, partial plans, locks, approval, rejection, progress, staleness and persistence. See [Mac setup and commands](local-development.md), [manual exercise](local-development.md#try-phase-4) and [privacy rules](privacy.md). Synthetic local testing only.
 
 ## How to read a plan
 
@@ -36,7 +36,7 @@ repeat
         rank legal candidates and insert the best block
         debit its task and day exactly once
     extend eligible blocks without changing locks
-    when placement stalls, try one improving adjacent exchange and repeat
+    when placement stalls, try one improving adjacent exchange or consolidation and repeat
 until no additional minutes are placed
 reconcile known balances and label unresolved tasks
 independently validate
@@ -53,13 +53,13 @@ Keep the ranking and existing duration repair. Once insertion and extension stal
 
 The regression checks exact sessions and repeated and reversed inputs. In 24 small cases the test enumerates both whole-task orders for first windows of 25–50 minutes in five-minute steps and second windows 5–20 minutes longer in five-minute steps. All reached full allocation. Negative checks cover deadlines, dependencies, locks, caps and rest. A follow-up task tests insertion after exchange. This neighborhood excludes cross-day moves, nonadjacent exchanges and multi-block permutations. Further avoidable gaps are possible.
 
-A wider exploratory sweep used unequal whole-task windows u < v from 25 through 65 in steps of five, u + 10 + v ≤ 130, with matching task sizes, the same deadline and caps of 90, 105 and 135. All 105 results conserved minutes and repeated identically with reversed tasks. Twenty had insufficient daily cap. For the other 85 the validator accepted the full shorter-first solution. The engine completed 68 and left 17 partial. For example with windows of 25 and 50 and cap 135, it splits the longer task across both windows and leaves the shorter task out. The exchange moves two different already allocated tasks. It cannot merge two blocks of one task to make room for a third, previously absent block. This broader sweep is exploratory evidence outside the approved baseline fixture set.
+A wider exploratory sweep used unequal whole-task windows u < v from 25 through 65 in steps of five, u + 10 + v ≤ 130, with matching task sizes, the same deadline and caps of 90, 105 and 135. All 105 results conserved minutes and repeated identically with reversed tasks. Twenty had insufficient daily cap. For the other 85 the validator accepted the full shorter-first solution. The previous greedy-2 engine completed 68 and left 17 partial. For example with windows of 25 and 50 and cap 135, it splits the longer task across both windows and leaves the shorter task out. The exchange moves two different already allocated tasks. It cannot merge two blocks of one task to make room for a third, previously absent block. The full sweep is now an acceptance fixture.
 
 A fresh synthetic API check through localhost:3000 placed B then A for tomorrow UTC, activated the proposal and read back identical sessions. The temporary account was erased through reauthentication.
 
-### Personal review gate
+### Historical fragmentation cases before consolidation
 
-Reproduce the synthetic sweep from backend with `uv run --frozen pytest -q tests/test_schedule_engine.py -k exploratory_two_window_quality`. The test validates a separate full solution for each of the 85 feasible inputs and preserves a minimum quality baseline. Passing permits future improvement and does not mean every case was fully allocated.
+Reproduce the synthetic sweep from backend with `uv run --frozen pytest -q tests/test_schedule_engine.py -k exploratory_two_window_quality`. The test now requires all 85 feasible inputs to be fully allocated and validates a separate full solution for each.
 
 | Windows in minutes | Daily caps with avoidable gaps | Misses | Minutes left per case |
 | --- | --- | ---: | ---: |
@@ -67,7 +67,17 @@ Reproduce the synthetic sweep from backend with `uv run --frozen pytest -q tests
 | 30 then 60 | 90, 105, 135 | 3 | 30 |
 | 30 then 65 | 105, 135 | 2 | 30 |
 
-All six patterns have two independent tasks with the same deadline and two windows separated by ten minutes. Median gap 25 minutes, maximum 30. With default cap 240 and deadline 14:00 UTC, all six still missed work with either zero or five extra minutes in the second window. Ten extra minutes resolved all six. These targeted inputs cannot estimate population frequency. No previously approved fixture regressed, but the ordinary-workload condition remains open pending owner review.
+All six patterns have two independent tasks with the same deadline and two windows separated by ten minutes. Median gap 25 minutes, maximum 30. With default cap 240 and deadline 14:00 UTC, all six still missed work with either zero or five extra minutes in the second window. Ten extra minutes resolved all six. These targeted inputs cannot estimate population frequency. This prompted the final correction below.
+
+## Final consolidation · greedy-3
+
+The earlier exchange needed two different tasks already on the agenda. When a longer task filled two slots in fragments, the shorter task had no block to exchange. After direct insertion, extension and exchange stall, scan adjacent unlocked fragments of the same task on one local date. Keep the later start and extend its end by the earlier duration. Reject any conflict with the window, protected time, maximum length, qualifying rest, deadline or fixed successor. Only commit this move together with an eligible replacement inside the earlier slot. Rank replacements by available slot minutes minus outstanding effort, then deadline, priority and stable identifiers. Preserve every prior task total. Debit only the added minutes against the cap and restart ordinary placement. Existing locked or in-progress reservations never move. Previous engine versions remain stored and require fresh review.
+
+The new pass shares a budget of 128 pair and replacement evaluations per generation, separate from the existing exchange and tail budgets. It leaves unmatched fragments alone. It does not search across days, nonadjacent blocks or arbitrary multi-task arrangements. A heuristic gap alone cannot establish infeasibility.
+
+**Results.** Feasible completions rose from 68 to 85 of 85. All 17 former misses completed with one repair and eight total candidate evaluations each. A local ten-run batch of the 17 generation and validation calls took 2.19 ms median with a separate 36.64 KiB traced peak. All 20 restricted cases stayed partial within their caps. All 105 conserved minutes, repeated identically with input reversal and passed independent validation. Negative cases protect deadlines, dependencies, fixed blocks, protected time, duration limits, caps and rest. Both the 100-minute exchange and the 75-minute consolidation remain mandatory.
+
+The live API on December 23 created two synthetic tasks due December 24 at 11:10 UTC. It placed B 09:00–09:25 and A 09:35–10:25, activated and retrieved identical sessions, then erased the disposable account. See the [short walkthrough](local-development.md#consolidating-two-fragments).
 
 ## Independent validation
 
@@ -118,6 +128,19 @@ Same command and fixtures. Baseline is the last pre-correction manual review run
 | 100 / 7 | 7.87 | 6.80 | 1.36 | 8.16 | 8944 | 461 | 1680 | 6570 | 15 |
 | 100 / 14 | 24.35 | 21.82 | 2.82 | 24.64 | 34305 | 1399 | 3360 | 4890 | 50 |
 
+### Final benchmark verification
+
+Same benchmark procedure. Prior combined times are the last pre-consolidation run. All repeated results matched. The allocation totals and repair counts remained unchanged across these six workloads. Peak traced memory stayed approximately 1.37 MiB.
+
+| Tasks / days | Prior ms | Engine ms | Validator ms | Combined ms | Candidates | Peak KiB | Placed | Outstanding | Repairs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 / 7 | 2.36 | 0.72 | 1.50 | 2.22 | 573 | 404 | 850 | 0 | 7 |
+| 10 / 14 | 5.08 | 1.24 | 3.65 | 4.89 | 1259 | 1378 | 850 | 0 | 7 |
+| 50 / 7 | 5.30 | 3.76 | 1.15 | 4.91 | 4555 | 453 | 1680 | 2470 | 25 |
+| 50 / 14 | 16.10 | 13.20 | 2.62 | 15.82 | 17320 | 1393 | 3250 | 900 | 41 |
+| 100 / 7 | 8.23 | 6.74 | 1.25 | 7.99 | 8944 | 461 | 1680 | 6570 | 15 |
+| 100 / 14 | 24.92 | 21.91 | 2.78 | 24.69 | 34305 | 1398 | 3360 | 4890 | 50 |
+
 ## Local acceptance evidence · December 23, 2026
 
 Baseline main d68c709 included merged PR #6. Revision 0005, both [baseline CI jobs](https://github.com/BirGeb23/SemesterFlow-AI/actions/runs/51241463778), 43 backend tests, 14 frontend tests and the prior 20 browser and HTTP results were checked before implementation. See [commands](local-development.md#verify) for reproduction. The PR checks provide the authoritative hosted results per commit.
@@ -130,14 +153,14 @@ Baseline main d68c709 included merged PR #6. Revision 0005, both [baseline CI jo
 | Database | Passed blank installation, seeded migration, rollback and reapplication on disposable schema, drift check and upgrade to 0006. Development account and preference checksums matched before and after upgrade. |
 | API and privacy | Passed owner boundaries, stale and competing activation, replay, atomic failure, retention and account erasure checks. |
 | Student review | Passed mobile width, preview, explicit decisions, partial acknowledgment, persistence and account isolation. Keyboard and focus checks are targeted. Manual assistive technology testing remains open. |
-| Regression and quality | 75 backend (68 original, six correction tests and one exploratory sweep) and 17 frontend tests passed. Ruff, mypy, ESLint, Prettier, TypeScript and production build passed. |
+| Regression and quality | 82 backend (75 previous and seven consolidation cases) and 17 frontend tests passed. Ruff, mypy, ESLint, Prettier, TypeScript and production build passed. |
 | Security | Frontend audit clear. Seven moderate package entries remain tied to the same three [isolated CLI advisories](phase-2-security.md). No affected package paths in either Next build trace. Credential pattern scans of tracked files, static JS and the final report found no matches. No change to accepted local-only synthetic boundaries. |
 | Performance | Six reproducible cases above. Full application load testing was outside scope. |
-| Release | Hosted A and B only. Firebase Auth emulator and Chromium remain local. Personal approval and merge pending. |
+| Release | Hosted A and B only. Firebase Auth emulator and Chromium remain local. Owner review passed. Acceptance is effective upon verified merge of PR #7. |
 
 ### Local Playwright evidence
 
-The Mac Terminal report at 14:14 local time recorded 28 expected in 89.95 seconds, zero unexpected, flaky or skipped, one attempt per result and no attachments. Each row passed twice.
+The Mac Terminal report at 16:09 local time recorded 28 expected in 89.98 seconds, zero unexpected, flaky or skipped, one attempt per result and no attachments. Each row passed twice.
 
 | Phase | Scenario | Passes |
 | --- | --- | --- |

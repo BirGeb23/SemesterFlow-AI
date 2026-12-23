@@ -49,3 +49,41 @@ jobs:
           npm run typecheck
           npm test
           npm run build
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: '0.11.8'
+          enable-cache: false
+      - name: Isolated PostgreSQL 17 and repository checks
+        env:
+          APP_ENV: test
+          DB_TARGET: test
+          AUTH_MODE: disabled
+        run: |
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          mkdir -p .tools
+          export PGHOST="$PWD/.tools/pgdata" PGPORT=55432
+          sh tools/postgres.sh start > "$RUNNER_TEMP/postgres.log" 2>&1 &
+          server=$!
+          trap 'kill -INT "$server" 2>/dev/null || true; wait "$server" || true' EXIT
+          for attempt in {1..30}; do
+            kill -0 "$server"
+            pg_isready -q -d postgres && break
+            sleep 1
+          done
+          pg_isready -q -d postgres
+          sh tools/postgres.sh create
+          cd backend
+          uv sync --locked
+          uv run --frozen alembic upgrade head
+          uv run --frozen alembic check
+          uv run --frozen pytest -q --tb=no tests/test_migration.py tests/test_academic.py

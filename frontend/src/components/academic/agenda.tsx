@@ -142,9 +142,11 @@ export function Agenda({
               <div className="row" key={b.task}>
                 {title(b.task)}
                 <div>
-                  {b.outstanding === null
-                    ? "Unknown effort"
-                    : b.outstanding + " min unplaced"}
+                  <strong>
+                    {b.outstanding === null
+                      ? "Unknown effort"
+                      : b.outstanding + " min unplaced"}
+                  </strong>
                   <p>{b.reasons.join(" · ")}</p>
                 </div>
               </div>

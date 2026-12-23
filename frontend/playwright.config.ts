@@ -11,7 +11,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `uv run --frozen uvicorn --no-access-log app.main:create_app --factory --host 127.0.0.1 --port ${apiPort}`,
+      command: `uv run --frozen uvicorn --no-access-log tests.browser_server:create_browser_app --factory --host 127.0.0.1 --port ${apiPort}`,
       cwd: "../backend",
       url: health,
       env: {

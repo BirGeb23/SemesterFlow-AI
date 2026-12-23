@@ -703,3 +703,57 @@ def test_draft_digest(api: Client) -> None:
     assert api.read("schedules/current") is None
     api.send_data("schedules/generate", dict(days=15), status=422)
     api.send_data("schedules/generate", dict(days=1, user_id=str(uuid4())), status=422)
+
+
+def test_clock_crosses_existing_reservation(api: Client) -> None:
+    schedule_setup(api)
+    original = generate_plan(api)
+    decide(api, original)
+    api.app.dependency_overrides[plan_clock] = lambda: fixed + timedelta(minutes=55)
+    next_plan = generate_plan(api)
+    api.app.dependency_overrides[plan_clock] = lambda: fixed + timedelta(minutes=61)
+    decide(api, next_plan, status=409)
+    assert api.read("schedules/current")["id"] == original["id"]
+
+
+def test_lock_outside_requested_horizon(api: Client) -> None:
+    schedule_setup(api)
+    rule = dict(
+        sleep,
+        weekday=1,
+        kind="available",
+        local_start="09:00",
+        local_end="11:10",
+        ends_next_day=False,
+    )
+    api.send_data(
+        "availability", dict(revision=api.read("revision"), rules=[rule]), "PUT", 200
+    )
+    p = api.send_data("schedules/generate", dict(days=2))
+    assert p["result"]["state"] == "blocked"
+    # Move the deadline into the following day before placing a lock.
+    path = "assignments/" + p["tasks"][0]["assignment"]
+    change(api, path, deadline=dict(day="2027-01-12", clock="12:00", zone="UTC"))
+    p = api.send_data("schedules/generate", dict(days=2))
+    decide(api, p)
+    session = "study-sessions/" + p["sessions"][0]["id"]
+    api.send_data(session, dict(locked=True, revision=1), "PATCH", 200)
+    api.send_data("schedules/generate", dict(days=1), status=409)
+    api.send_data(session, dict(locked=False, revision=2), "PATCH", 200)
+    assert generate_plan(api)["result"]["state"] == "blocked"
+
+
+def test_history_and_retention_window(api: Client) -> None:
+    path = schedule_setup(api)
+    p = generate_plan(api)
+    decide(api, p, "reject")
+    with Session(api.app.state.engine) as db:
+        plans.cleanup(db, fixed + timedelta(days=6, hours=23))
+        assert db.scalar(select(versions.c.id).where(versions.c.id == p["id"]))
+        db.rollback()
+    current = generate_plan(api)
+    decide(api, current)
+    change(api, path, archived=True)
+    assert api.read("schedules/current")["stale"]
+    assert api.read("schedules/" + current["id"])["sessions"] == current["sessions"]
+    assert generate_plan(api)["result"]["state"] == "no work"

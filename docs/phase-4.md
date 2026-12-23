@@ -57,6 +57,18 @@ A wider exploratory sweep used unequal whole-task windows u < v from 25 through 
 
 A fresh synthetic API check through localhost:3000 placed B then A for tomorrow UTC, activated the proposal and read back identical sessions. The temporary account was erased through reauthentication.
 
+### Personal review gate
+
+Reproduce the synthetic sweep from backend with `uv run --frozen pytest -q tests/test_schedule_engine.py -k exploratory_two_window_quality`. The test validates a separate full solution for each of the 85 feasible inputs and preserves a minimum quality baseline. Passing permits future improvement and does not mean every case was fully allocated.
+
+| Windows in minutes | Daily caps with avoidable gaps | Misses | Minutes left per case |
+| --- | --- | ---: | ---: |
+| 25 then 50, 55, 60 or 65 | 90, 105, 135 | 12 | 25 |
+| 30 then 60 | 90, 105, 135 | 3 | 30 |
+| 30 then 65 | 105, 135 | 2 | 30 |
+
+All six patterns have two independent tasks with the same deadline and two windows separated by ten minutes. Median gap 25 minutes, maximum 30. With default cap 240 and deadline 14:00 UTC, all six still missed work with either zero or five extra minutes in the second window. Ten extra minutes resolved all six. These targeted inputs cannot estimate population frequency. No previously approved fixture regressed, but the ordinary-workload condition remains open pending owner review.
+
 ## Independent validation
 
 validator.py shares typed inputs, boundary resolution and raw recurrence expansion with calendar.py. It never calls engine placement code, interval subtraction or its free-slot list. It builds its own permitted, forbidden, non-rest and occupied minute sets. It recomputes per-task and per-day debits from individual sessions, checks owner, IDs, task eligibility, sorted predecessor completion, durations, deadlines, exact locks, uninterrupted rest and all balances, and scans every possible minimum-length insertion and one-minute extension. It runs on generation and again on activation after checking current time, expiry, actual stored rows, revisions, unchanged reservations and both digests. Rejection fails closed. The occupancy check is independent of placement, while timezone conversion is a shared primitive covered by separate DST fixtures.
@@ -118,7 +130,7 @@ Baseline main d68c709 included merged PR #6. Revision 0005, both [baseline CI jo
 | Database | Passed blank installation, seeded migration, rollback and reapplication on disposable schema, drift check and upgrade to 0006. Development account and preference checksums matched before and after upgrade. |
 | API and privacy | Passed owner boundaries, stale and competing activation, replay, atomic failure, retention and account erasure checks. |
 | Student review | Passed mobile width, preview, explicit decisions, partial acknowledgment, persistence and account isolation. Keyboard and focus checks are targeted. Manual assistive technology testing remains open. |
-| Regression and quality | 74 backend (68 original and six additional) and 17 frontend tests passed. Ruff, mypy, ESLint, Prettier, TypeScript and production build passed. |
+| Regression and quality | 75 backend (68 original, six correction tests and one exploratory sweep) and 17 frontend tests passed. Ruff, mypy, ESLint, Prettier, TypeScript and production build passed. |
 | Security | Frontend audit clear. Seven moderate package entries remain tied to the same three [isolated CLI advisories](phase-2-security.md). No affected package paths in either Next build trace. Credential pattern scans of tracked files, static JS and the final report found no matches. No change to accepted local-only synthetic boundaries. |
 | Performance | Six reproducible cases above. Full application load testing was outside scope. |
 | Release | Hosted A and B only. Firebase Auth emulator and Chromium remain local. Personal approval and merge pending. |

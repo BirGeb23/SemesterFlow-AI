@@ -6,7 +6,15 @@ import pytest
 
 from app.scheduling.calendar import minute
 from app.scheduling.engine import generate
-from app.scheduling.model import Proposal, Review, Session, Snapshot, Span, Task
+from app.scheduling.model import (
+    Balance,
+    Proposal,
+    Review,
+    Session,
+    Snapshot,
+    Span,
+    Task,
+)
 from app.scheduling.validator import validate
 
 clock = datetime(2027, 1, 11, 8, tzinfo=UTC)
@@ -338,3 +346,40 @@ def test_exchange_releases_followup() -> None:
         s, tasks=(*s.tasks, follow), intervals=(*s.intervals, Span(X + 120, X + 150))
     )
     assert generate(s).sessions[-1] == Session(X + 120, X + 150, "c")
+
+
+def test_exploratory_two_window_quality() -> None:
+    """Preserve the complete sweep without requiring known misses to persist."""
+    original_misses = {(25, 50), (25, 55), (25, 60), (25, 65), (30, 60), (30, 65)}
+    feasible = limited = original_count = 0
+    for u, v, cap in product(range(25, 66, 5), range(25, 66, 5), (90, 105, 135)):
+        if u >= v or u + 10 + v > 130:
+            continue
+        s = replace(pair(u, v), cap=cap)
+        plan = generate(s)
+        assert plan == generate(replace(s, tasks=s.tasks[::-1]))
+        assert sum(b.placed + (b.outstanding or 0) for b in plan.balances) == u + v
+        if u + v > cap:
+            limited += 1
+            assert sum(b.placed for b in plan.balances) <= cap
+            continue
+
+        feasible += 1
+        # Independent witness: shorter task first, then the longer one.
+        witness = Proposal(
+            s.owner,
+            (Session(X, X + u, "b"), Session(X + u + 10, X + u + 10 + v, "a")),
+            (Balance("a", v, 0, v, 0, ()), Balance("b", u, 0, u, 0, ())),
+            "complete",
+            0,
+            (),
+            0,
+            0,
+        )
+        validate(s, witness)
+        if (u, v) in original_misses:
+            original_count += 1
+            assert sum(b.placed for b in plan.balances) >= v
+        else:
+            assert plan.state == "complete"
+    assert (feasible, limited, original_count) == (85, 20, 17)

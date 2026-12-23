@@ -1,0 +1,255 @@
+from dataclasses import replace
+from datetime import UTC, datetime
+from itertools import product
+
+import pytest
+
+from app.scheduling.calendar import minute
+from app.scheduling.engine import generate
+from app.scheduling.model import Proposal, Review, Session, Snapshot, Span, Task
+from app.scheduling.validator import validate
+
+clock = datetime(2027, 1, 11, 8, tzinfo=UTC)
+X = minute(clock) + 60
+a = Task("a", "a", 120, X + 130)
+base = Snapshot(
+    "u",
+    1,
+    None,
+    clock,
+    "UTC",
+    1,
+    (a,),
+    intervals=(Span(X, X + 130), Span(X + 60, X + 70, "break")),
+)
+
+
+def test_solved() -> None:
+    plan = generate(base)
+    assert plan.state == "complete"
+    assert plan.sessions == (Session(X, X + 60, "a"), Session(X + 70, X + 130, "a"))
+    shortage = generate(replace(base, tasks=(replace(a, minutes=180),)))
+    assert shortage.state == "partial" and shortage.balances[0].outstanding == 60
+    assert shortage.sessions == plan.sessions
+    assert generate(replace(base, tasks=())).state == "no work"
+    assert generate(replace(base, intervals=())).state == "blocked"
+
+
+def test_independent_enumeration() -> None:
+    # Exhaustively enumerate possible durations for two tiny disjoint windows.
+    for u, v in product(range(2, 6), repeat=2):
+        for n in {i + j for i, j in product(range(2, u + 1), range(2, v + 1))}:
+            s = replace(
+                base,
+                minimum=2,
+                preferred=3,
+                maximum=5,
+                rest=2,
+                tasks=(replace(a, minutes=n),),
+                intervals=(Span(X, X + u), Span(X + u + 2, X + u + v + 2)),
+            )
+            assert generate(s).state == "complete"
+
+
+def test_order_and_deps() -> None:
+    one = replace(a, minutes=60)
+    two = replace(one, key="b", priority=0)
+    s = replace(base, tasks=(one, two))
+    p = generate(s)
+    assert p == generate(replace(s, tasks=(two, one), intervals=s.intervals[::-1]))
+    assert p.sessions[0].task == "b"
+    for other in [
+        replace(two, priority=1),
+        replace(two, requires=("a",)),
+        replace(two, due=X + 180),
+    ]:
+        result = generate(replace(s, tasks=(other, one)))
+        assert result.sessions[0].task == "a" and result.state == "complete"
+    with pytest.raises(Review):
+        generate(
+            replace(
+                s, tasks=(replace(one, requires=("b",)), replace(two, requires=("a",)))
+            )
+        )
+    s = replace(s, tasks=(replace(one, minutes=None), replace(two, requires=("a",))))
+    p = generate(s)
+    assert p.unknown == 1 and "unresolved prerequisite" in p.balances[1].reasons
+    root = replace(one, minutes=25)
+    diamond = (
+        root,
+        replace(root, key="b", requires=("a",)),
+        replace(root, key="c", requires=("a",)),
+        replace(root, key="d", requires=("c", "b")),
+    )
+    assert (
+        generate(replace(base, tasks=diamond, intervals=(Span(X, X + 130),))).state
+        == "complete"
+    )
+
+
+def test_unresolved() -> None:
+    for t, label in [
+        (replace(a, due=None), "missing deadline"),
+        (replace(a, due=None, pending_date=True), "confirm time"),
+        (replace(a, minutes=15), "below minimum"),
+        (replace(a, due=X - 60), "passed deadline"),
+        (replace(a, minutes=300, due=X + 3000), "beyond horizon"),
+    ]:
+        p = generate(replace(base, tasks=(t,)))
+        assert label in p.balances[0].reasons
+    plan = generate(replace(base, tasks=(replace(a, minutes=70),), maximum=50))
+    assert [r.end - r.start for r in plan.sessions] == [45, 25] and plan.repairs == 1
+
+
+def test_locked_and_elapsed() -> None:
+    lock = Session(X, X + 60, "a", True)
+    s = replace(base, reservations=(lock,), cap=120)
+    p = generate(s)
+    assert p.sessions[0] == lock and p.balances[0].reserved == 60
+    for altered in (
+        replace(s, tasks=()),
+        replace(s, tasks=(replace(a, minutes=30),)),
+        replace(s, intervals=()),
+        replace(s, reservations=(replace(lock, start=X + 1440, end=X + 1500),)),
+    ):
+        with pytest.raises(Review):
+            generate(altered)
+    running = replace(
+        s,
+        clock=datetime(2027, 1, 11, 9, 20, tzinfo=UTC),
+        tasks=(replace(a, minutes=100),),
+    )
+    assert generate(running).balances[0].reserved == 40
+    assert generate(running).balances[0].placed == 60
+    elapsed = replace(s, clock=datetime(2027, 1, 11, 10, tzinfo=UTC))
+    assert generate(elapsed).balances[0].outstanding == 60
+    assert generate(elapsed).balances[0].reserved == 0
+    dep = replace(a, key="b", minutes=60, requires=("a",))
+    s = replace(
+        s,
+        tasks=(replace(a, minutes=60), dep),
+        reservations=(lock, Session(X + 70, X + 130, "b", True)),
+    )
+    assert generate(s).state == "complete"
+    with pytest.raises(Review):
+        generate(
+            replace(
+                s,
+                reservations=(
+                    replace(lock, task="b"),
+                    replace(s.reservations[1], task="a"),
+                ),
+            )
+        )
+
+
+def test_rest_and_midnight() -> None:
+    midnight = X + 900
+    s = replace(
+        base,
+        days=2,
+        intervals=(
+            Span(midnight - 60, midnight + 90),
+            Span(midnight, midnight + 20, "essential"),
+        ),
+        tasks=(replace(a, due=midnight + 90),),
+        maximum=60,
+        cap=60,
+    )
+    assert generate(s).sessions[-1].start == midnight + 30
+    s = replace(
+        s,
+        clock=datetime(2027, 1, 12, tzinfo=UTC),
+        reservations=(Session(midnight - 60, midnight, "a", True),),
+    )
+    assert generate(s).sessions[0].start == midnight + 30
+
+
+def test_mutants() -> None:
+    p = generate(base)
+    first, last = p.sessions
+    for mutant in (
+        replace(p, owner="other"),
+        replace(p, sessions=()),
+        replace(p, unknown=1),
+        replace(p, sessions=(first, first)),
+        replace(p, sessions=(last,)),
+        replace(p, sessions=(replace(first, task="x"), last)),
+        replace(p, sessions=(replace(first, end=X + 65), last)),
+        replace(p, sessions=(replace(first, fixed=True), last)),
+        replace(p, balances=()),
+        replace(p, protected=()),
+    ):
+        with pytest.raises(Review):
+            validate(base, mutant)
+
+    def partial(block: Session) -> Proposal:
+        n = block.end - block.start
+        b = replace(
+            p.balances[0], placed=n, outstanding=120 - n, reasons=("not placed",)
+        )
+        return replace(p, state="partial", balances=(b,), sessions=(block,))
+
+    with pytest.raises(Review):
+        validate(base, partial(first))
+    with pytest.raises(Review):
+        validate(
+            replace(base, intervals=(Span(X, X + 60),)),
+            replace(partial(replace(first, end=X + 50)), protected=()),
+        )
+
+
+def test_validator_bounds_and_order() -> None:
+    p = generate(base)
+    for bad in (
+        replace(base, cap=100),
+        replace(base, rest=11),
+        replace(base, tasks=(replace(a, due=X + 129),)),
+        replace(base, tasks=(replace(a, minutes=90),)),
+        replace(base, intervals=()),
+        replace(base, minimum=10, preferred=30, maximum=50),
+    ):
+        with pytest.raises(Review):
+            validate(bad, p)
+    s = replace(
+        base,
+        tasks=(
+            replace(a, minutes=60),
+            replace(a, key="b", minutes=60, requires=("a",)),
+        ),
+    )
+    plan = generate(s)
+    with pytest.raises(Review):
+        validate(
+            s,
+            replace(
+                plan,
+                sessions=(
+                    replace(plan.sessions[0], task="b"),
+                    replace(plan.sessions[1], task="a"),
+                ),
+            ),
+        )
+
+
+def test_synthetic_day() -> None:
+    s = replace(
+        base,
+        cap=180,
+        maximum=60,
+        tasks=(
+            replace(a, minutes=60),
+            replace(a, key="b", minutes=60, requires=("a",)),
+            Task("c", "c", 50, X + 300),
+        ),
+        intervals=(
+            *base.intervals,
+            Span(X + 130, X + 240, "essential"),
+            Span(X + 240, X + 300),
+        ),
+    )
+    assert generate(s).sessions == (
+        Session(X, X + 60, "a"),
+        Session(X + 70, X + 130, "b"),
+        Session(X + 250, X + 300, "c"),
+    )

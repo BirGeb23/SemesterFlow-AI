@@ -70,13 +70,19 @@ jobs:
           AUTH_MODE: disabled
         run: |
           export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          if [[ ! -x /usr/lib/postgresql/17/bin/postgres ]]; then
+            # Only distribution packages, never repository scripts, run as root.
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends postgresql-17
+          fi
+          postgres -V
           mkdir -p .tools
           export PGHOST="$PWD/.tools/pgdata" PGPORT=55432
           sh tools/postgres.sh start > "$RUNNER_TEMP/postgres.log" 2>&1 &
           server=$!
           trap 'kill -INT "$server" 2>/dev/null || true; wait "$server" || true' EXIT
           for attempt in {1..30}; do
-            kill -0 "$server"
+            kill -0 "$server" || { tail -5 "$RUNNER_TEMP/postgres.log"; exit 1; }
             pg_isready -q -d postgres && break
             sleep 1
           done

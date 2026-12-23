@@ -63,7 +63,7 @@ async def test_emulator_and_api(monkeypatch: pytest.MonkeyPatch, storage: str) -
                 conn.exec_driver_sql(
                     "SELECT version_num FROM alembic_version"
                 ).scalar_one()
-                == "0001"
+                == "0002"
             )
     else:
         app.state.engine.dispose()

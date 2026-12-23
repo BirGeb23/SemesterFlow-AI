@@ -1,0 +1,169 @@
+.desk {
+  width: min(100% - 32px, 1072px);
+  margin: 0 auto 6rem;
+  color: #26213f;
+  overflow-wrap: anywhere;
+}
+.desk nav,
+.desk .actions,
+.desk .row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.desk nav {
+  border-bottom: 1px solid #d7d4e6;
+  margin-bottom: 2rem;
+  gap: clamp(12px, 3vw, 36px);
+}
+.desk nav a {
+  padding: 10px 0;
+  color: #524e68;
+  border-bottom: 3px solid transparent;
+  text-decoration: none;
+}
+.desk nav [aria-current] {
+  border-color: #5944c9;
+  color: #5037be;
+}
+.desk h1 {
+  font-size: clamp(1.9rem, 4vw, 2.7rem);
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  font-weight: 750;
+  margin: 1rem 0 1.4rem;
+}
+.desk h2 {
+  font-size: 1.24rem;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+.desk section,
+.desk article {
+  background: white;
+  border: 1px solid #e3dff0;
+  box-shadow: 0 6px 18px #362f6807;
+  border-radius: 20px;
+  padding: clamp(16px, 3vw, 26px);
+  margin: 1rem 0;
+  min-width: 0;
+}
+.desk article {
+  border-radius: 12px;
+  padding: 1rem;
+  background: #faf9ff;
+  box-shadow: none;
+}
+.desk p,
+.desk small {
+  color: #575369;
+  font-size: 0.94rem;
+  margin: 0.3rem 0;
+}
+.desk :is(a, summary) {
+  font-weight: 600;
+  color: #513cba;
+  cursor: pointer;
+  text-underline-offset: 4px;
+}
+.desk a:hover {
+  text-decoration: underline;
+}
+.desk details {
+  margin: 0.75rem 0;
+}
+.desk :is(input, select) {
+  background: white;
+  color: #242039;
+  border: 1px solid #aaa7c1;
+  border-radius: 9px;
+  width: 100%;
+  padding: 9px;
+  min-width: 0;
+  margin-top: 4px;
+  font: inherit;
+}
+.desk input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #5845c6;
+}
+.desk label {
+  display: block;
+  font-weight: 550;
+  font-size: 0.9rem;
+  min-width: 0;
+}
+.desk fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0.65rem 0;
+}
+.desk button {
+  background: #5845c6;
+  padding: 10px 16px;
+  border-radius: 10px;
+  justify-self: start;
+  font-weight: 600;
+  color: white;
+  cursor: pointer;
+}
+.desk .actions button {
+  background: #eeeafe;
+  color: #47339e;
+}
+.desk button:disabled {
+  opacity: 0.6;
+}
+.desk :focus-visible {
+  outline: 3px solid #8963eb;
+  outline-offset: 3px;
+}
+.desk [role="alert"] {
+  color: #922d23;
+}
+.desk .notice:not(:empty) {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #163e35;
+  color: #fff;
+  border-radius: 12px;
+  padding: 10px 18px;
+  z-index: 3;
+  animation: notice 3s;
+}
+@keyframes notice {
+  95% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.desk .hero {
+  background:
+    linear-gradient(90deg, #fff 25%, #fff4),
+    url(/hills.svg) center/cover;
+  padding-block: 2rem;
+}
+.desk .row {
+  justify-content: space-between;
+  border-top: 1px solid #e8e5f3;
+  padding: 0.9rem 0;
+}
+.desk .columns {
+  display: grid;
+  align-items: start;
+  gap: 0 1.5rem;
+}
+@media (min-width: 800px) {
+  .desk .columns {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+}

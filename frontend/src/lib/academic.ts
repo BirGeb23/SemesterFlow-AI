@@ -1,0 +1,60 @@
+export type Item = {
+  id: string;
+  revision: number;
+  title: string;
+  archived_at: string | null;
+};
+export type Term = Item & { starts_on: string; ends_on: string };
+export type Course = Item & { term_id: string; code: string | null };
+export type Assignment = Item & {
+  course_id: string;
+  priority: string;
+  initial_estimate_minutes: number | null;
+  due_at: string | null;
+  due_zone: string | null;
+  pending_due_date: string | null;
+  completed_at: string | null;
+};
+export type Data = {
+  me: { id: string; timezone: string };
+  terms: Term[];
+  courses: Course[];
+  assignments: Assignment[];
+};
+export function due(a: Assignment, zone: string) {
+  if (!a.due_at)
+    return a.pending_due_date
+      ? a.pending_due_date + " · Confirm time"
+      : "No deadline";
+  return (
+    new Date(a.due_at).toLocaleString("en-US", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: zone,
+    }) +
+    " · " +
+    zone
+  );
+}
+export function deadline(f: FormData) {
+  if (!f.get("day")) {
+    if (f.get("clock")) throw new Error("Enter a date for this time.");
+    return null;
+  }
+  return {
+    day: f.get("day"),
+    clock: f.get("clock") || null,
+    zone: f.get("zone"),
+    fold: f.get("fold") ? Number(f.get("fold")) : null,
+  };
+}
+export function active(d: Data) {
+  const terms = d.terms.filter((t) => !t.archived_at);
+  const courses = d.courses.filter(
+    (c) => !c.archived_at && terms.some((t) => t.id === c.term_id),
+  );
+  const assignments = d.assignments.filter(
+    (a) => !a.archived_at && courses.some((c) => c.id === a.course_id),
+  );
+  return { terms, courses, assignments };
+}

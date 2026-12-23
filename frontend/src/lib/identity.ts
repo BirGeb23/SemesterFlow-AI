@@ -22,8 +22,10 @@ export async function api(
   path: string,
   method = "GET",
   body?: object,
+  key?: string,
 ): Promise<Response> {
   const headers = new Headers();
+  if (key) headers.set("Idempotency-Key", key);
   if (method !== "GET") {
     const csrf = await (await api("auth/csrf")).json();
     headers.set("X-CSRF-Token", csrf.csrf);
@@ -38,6 +40,15 @@ export async function api(
     signal: AbortSignal.timeout(15000),
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new ApiFailure(res.status);
+  if (!res.ok) {
+    const failure = new ApiFailure(res.status);
+    if ([409, 422].includes(res.status) && !/^(me|auth)/.test(path)) {
+      const error = await res.json().catch(() => null);
+      if (typeof error?.detail === "string") failure.message = error.detail;
+    }
+    if (res.status === 404)
+      failure.message = "Record unavailable. Reload to see the latest changes.";
+    throw failure;
+  }
   return res;
 }

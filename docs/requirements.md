@@ -6,6 +6,10 @@
 
 SemesterFlow AI is an intelligent academic execution and recovery agent for students across universities and majors. It should reduce the time students spend coordinating coursework and help them recognize unrealistic workloads early. Academic Recovery Mode is the signature feature. Students should be able to resume work after disruption without rebuilding an entire plan or sacrificing sleep.
 
+## Phase 4 gate
+
+Use the [scheduling contract and evidence](phase-4.md) with FR-PLAN-01 through 05, FR-WORK-02/03/05, NFR-TIME-01 and NFR-STATE-01 below. Require an independent occupancy check before persistence and activation, explicit partial consent, valid locks and exact minute reconciliation. The generated allocation never creates confirmed progress. Retain all earlier regression tests. No proof of global optimality is required.
+
 ## Phase 3 gate
 
 Use the [Phase 3 acceptance matrix](phase-3.md#acceptance-matrix) alongside the numbered scenarios below. Count open unknown tasks separately from known remaining minutes. Preserve confirmed instants when changing the display zone. Require a fresh positive budget to reopen a whole task or leaf. Require explicit acknowledgment to archive unfinished steps. Restoring the parent preserves each child's own status. Reject cross-owner references and stale writes. Duplicate or failed submissions must leave totals and planning revisions unchanged.

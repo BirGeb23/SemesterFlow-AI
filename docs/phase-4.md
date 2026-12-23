@@ -1,0 +1,121 @@
+# Phase 4 · Deterministic scheduling
+
+[PR #7](https://github.com/BirGeb23/SemesterFlow-AI/pull/7) awaits personal review and separate merge authorization. See [Mac setup and commands](local-development.md), [manual exercise](local-development.md#try-phase-4) and [privacy rules](privacy.md). Synthetic local testing only.
+
+## How to read a plan
+
+A student has 120 minutes left on Portfolio. They are available 09:00–10:00 and 10:10–11:10 before an 11:10 deadline. The preview places two 60-minute blocks. The ten minutes between them satisfy the default break. If 180 minutes remain, the same two blocks leave 60 unplaced. Review that gap and explicitly acknowledge it before activating a partial plan. If an estimate is missing or exhausted the student sees an unknown task separately from numeric totals. No time is invented.
+
+- **Snapshot** takes a consistent copy of the student's planning inputs. It includes IDs, effective workload, prerequisites, deadlines, timezone rules and preferences. It excludes titles and credentials.
+- **Calendar** translates the student's weekly rules to real dates and removes protected time. A recurring overnight rule can affect the beginning of the next day.
+- **Engine** proposes reservations. The **validator** separately checks actual calendar minutes and verifies that a useful opportunity was not omitted.
+- **Database and API** keep a proposal separate from the current version. Only explicit activation replaces it. Reading an agenda, activating it or advancing time never adds work logs.
+- **Frontend** shows current and proposed times, deadlines, protected intervals, known unplaced minutes, unknown tasks and correction links. Rejection preserves the current schedule. Refreshes on focus and every 30 seconds detect changed inputs.
+
+A second solved example uses Monday, January 11, 2027 in UTC. Read for 60 minutes at 09:00, take a fixed break until 10:10 and write for 60 minutes by 11:10. An essential commitment lasts until 13:00. After ten minutes of qualifying rest, practice from 13:10 to 14:00. The fixture places all 170 minutes and stays below a 180-minute cap.
+
+## Generation rules
+
+The pure Python modules under backend/app/scheduling receive frozen dataclasses and an explicit UTC clock. The API derives the owner's snapshot from Phase 3 workload views. Entire assignments or active leaves supply effort, never both. Completed predecessors count as satisfied. All-finished leaves prompt separate parent review. Use all active terms. Exclude archived ancestors and completed work. Preserve effective corrections and re-estimation baselines.
+
+Use 1–14 local dates including today, default seven. Start new sessions no earlier than the next whole minute at or after now plus ten minutes. Honor the saved 25/50/90 minute minimum/preference/maximum defaults, ten-minute rest and 240-minute daily default unless the student changes them.
+
+1. Expand rules in their original IANA zones with inclusive effective start dates and end dates. Include overnight carry-in. Round-trip both folds through UTC. Repeated or missing wall times require correction. Keep confirmed instants fixed. Use half-open intervals, round permitted starts up and ends down, and round protected intervals out.
+2. Union touching and overlapping availability, subtract the union of sleep, breaks, essential time and dated unavailability, then split at local midnight. Missing availability gives zero capacity. Study-free gaps can count as rest outside availability. Essential and unavailable time cannot qualify. Sleep and fixed breaks can.
+3. Seed valid locked and in-progress blocks and account for elapsed history. All current-date booked minutes count against the cap. Only the portion from the current UTC minute onward counts toward outstanding demand. If 20 minutes are logged in a 60-minute session 20 minutes after its start, remaining demand falls by 20 and the carried reservation credits 40. Do not subtract the original 60 again. Past sessions never imply completion.
+4. Reject a lock outside the horizon, conflicting with protection, over budget, attached to inactive work or inconsistent with prerequisites. Review locks or wait for an in-progress session to end. Never move or shorten the reservation. Unlocked future blocks may be replaced only on activation.
+5. Use chronological placement. For tasks ready at the same earliest legal start, sort by least slack, earliest confirmed deadline, high/normal/low priority, assignment ID, then task ID. Slack is the sum of eligible free minutes capped per date through the deadline or horizon, less unreserved effort. It is an ordering heuristic. Hold dependents until the full unfinished prerequisite is placed. Their earliest start is at least its end.
+6. Count each scanned eligible-window candidate before duration filtering. Use the largest valid duration for tight windows or when the task can finish, otherwise prefer the saved duration. Shorten a proposed block to leave a legal final block when possible, capped at 128 such repairs. Extend unlocked blocks into legal adjacent minutes, then repeat insertion if a prerequisite has been released. Never pad a short assignment. Repair is local to generation. There is no automatic rescheduling of a current plan.
+
+```text
+freeze and classify work under the owner lock
+release the transaction and normalize windows
+reserve valid locks and account for earlier study
+repeat
+    while any task has a direct insertion
+        rank legal candidates and insert the best block
+        debit its task and day exactly once
+    extend eligible blocks without changing locks
+until no additional minutes are placed
+reconcile known balances and label unresolved tasks
+independently validate
+relock owner, reject changed revision or base, persist draft
+```
+
+Known pending = reserved + newly placed + explicitly unplaced. Unknown effort remains null. Reasons include missing time, missing deadline, passed deadline, unknown effort, parent review, below minimum, unresolved prerequisite, missing availability, beyond horizon and algorithm did not place. Zero active tasks means no work. Pending tasks with no sessions are blocked. Both prevent activation. Partial proposals require separate acknowledgment. A heuristic gap or horizon cutoff makes no assertion of mathematical infeasibility.
+
+## Independent validation
+
+validator.py shares typed inputs, boundary resolution and raw recurrence expansion with calendar.py. It never calls engine placement code, interval subtraction or its free-slot list. It builds its own permitted, forbidden, non-rest and occupied minute sets. It recomputes per-task and per-day debits from individual sessions, checks owner, IDs, task eligibility, sorted predecessor completion, durations, deadlines, exact locks, uninterrupted rest and all balances, and scans every possible minimum-length insertion and one-minute extension. It runs on generation and again on activation after checking current time, expiry, actual stored rows, revisions, unchanged reservations and both digests. Rejection fails closed. The occupancy check is independent of placement, while timezone conversion is a shared primitive covered by separate DST fixtures.
+
+## Storage, transactions and API
+
+Migration 0006 adds schedule_versions and study_sessions. A same-owner base reference, version and task foreign keys, matching leaf constraint, positive aligned intervals and a partial unique active-owner index protect storage. Application writes keep snapshots and allocation content immutable. A lock changes separate metadata and increments the planning revision. It can therefore mark the current version stale as well as older drafts. The current version stays visible. Affected future reservations need review. Retain history and archive referenced coursework.
+
+A draft stores engine and timezone provenance, scope, clock, base version and planning revision, request identity, SHA-256 input and content digests, immutable allocation and task balances. Creation and decision keys are unique per owner within each operation family. Reusing a key with different content conflicts. Approval and supersession share one transaction serialized by the owner lock. A competing draft from the previous base cannot activate. Exact approval replay returns the original decision receipt even after supersession. An injected transaction failure preserves the prior plan. Retention and account erasure follow [privacy.md](privacy.md).
+
+Use the session and /api/v1 prefix. The server verifies owner, CSRF and exact Origin. Keep request payloads out of logs and responses no-store. Use a UUID Idempotency-Key on POST. The client supplies no owner. Missing or foreign versions and blocks return 404. Stale edits, changed reservations, conflicting decisions or invalid constraints return 409. Bad shapes return 422. A busy generation pool returns 429.
+
+| Endpoint | Contract |
+| --- | --- |
+| POST /schedules/generate | Optional days from 1 through 14. Returns 201 with the draft, digest, result, deadlines and sessions. |
+| GET /schedules/current | Current version or null, with stale flag if applicable. |
+| GET /schedules/{id} | Owner-only version, result, expiry and stale status. |
+| POST /schedules/{id}/activate | Exact digest plus acknowledge_partial=true when required. Expires at the earlier of 30 minutes or first future block. Crossing into a new reservation or changing an in-progress minute requires regeneration. |
+| POST /schedules/{id}/reject | Exact digest. Keeps current plan intact. |
+| PATCH /study-sessions/{id} | Expected revision and locked boolean for a future current block only. |
+
+## Measured performance
+
+From backend run `uv run --frozen python -m benchmarks.schedule`. The fixture uses 10, 50 or 100 tasks with dependencies, overlapping weekly windows and a locked first session. Times are local medians of three repetitions after warm-up. Each output matched the baseline. Peak Python allocation is a separate tracemalloc pass including validation. Excludes database, HTTP and browser work.
+
+| Tasks | Dates | Engine ms | Validator ms | Candidates | Peak KiB | Placed min | Unplaced min | Tail repairs |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 7 | 0.71 | 1.45 | 571 | 404 | 850 | 0 | 7 |
+| 10 | 14 | 1.25 | 3.69 | 1257 | 1377 | 850 | 0 | 7 |
+| 50 | 7 | 3.66 | 1.16 | 4522 | 454 | 1680 | 2470 | 25 |
+| 50 | 14 | 12.73 | 2.50 | 17290 | 1395 | 3235 | 915 | 40 |
+| 100 | 7 | 6.72 | 1.34 | 8911 | 465 | 1680 | 6570 | 15 |
+| 100 | 14 | 21.28 | 2.71 | 34237 | 1402 | 3360 | 4890 | 50 |
+
+Suggested local regression investigation thresholds for these fixtures are 100 ms combined median and 8 MiB traced peak. These are proposals, not service guarantees. Generation admits two concurrent calculations per API process. The snapshot limits active tasks to 100, rules to 128, dated events and retained reservations to 512 each. Generation checks the two-million-candidate and 512-block limits after insertion. The existing unpaginated workspace still reads all owner history before filtering. Highly fragmented calendars, heavy history and simultaneous load are outside these measurements. Larger cases need profiling before relaxing bounds.
+
+## Local acceptance evidence · December 23, 2026
+
+Baseline main d68c709 included merged PR #6. Revision 0005, both [baseline CI jobs](https://github.com/BirGeb23/SemesterFlow-AI/actions/runs/51241463778), 43 backend tests, 14 frontend tests and the prior 20 browser and HTTP results were checked before implementation. See [commands](local-development.md#verify) for reproduction. The PR checks provide the authoritative hosted results per commit.
+
+| Area | Local result and evidence |
+| --- | --- |
+| Snapshot and time | Passed frozen clock, original zones, DST, overnight carry, protected intervals, daily limits and rest cases. |
+| Placement and independent validation | Passed deterministic generation, enumerated small cases and negative mutations. Solved fixtures placed 100% on time. The constrained fixture placed 120/180. No unexplained minutes or hard violations in accepted fixtures. |
+| Work, deadlines and locks | Passed carried reservations, corrections, changed inputs and inactive work cases. Time passing leaves progress unchanged. |
+| Database | Passed blank installation, seeded migration, rollback and reapplication on disposable schema, drift check and upgrade to 0006. Development account and preference checksums matched before and after upgrade. |
+| API and privacy | Passed owner boundaries, stale and competing activation, replay, atomic failure, retention and account erasure checks. |
+| Student review | Passed mobile width, preview, explicit decisions, partial acknowledgment, persistence and account isolation. Keyboard and focus checks are targeted. Manual assistive technology testing remains open. |
+| Regression and quality | 68 backend and 17 frontend tests passed. Ruff, mypy, ESLint, Prettier, TypeScript and production build passed. |
+| Security | Frontend audit clear. Seven moderate package entries remain tied to the same three [isolated CLI advisories](phase-2-security.md). No affected package paths in either Next build trace. Credential pattern scans of tracked files, static JS and the final report found no matches. No change to accepted local-only synthetic boundaries. |
+| Performance | Six reproducible cases above. Full application load testing was outside scope. |
+| Release | Hosted A and B only. Firebase Auth emulator and Chromium remain local. Personal approval and merge pending. |
+
+### Local Playwright evidence
+
+The Mac Terminal report at 09:37 local time recorded 28 expected in 87.8 seconds, zero unexpected, flaky or skipped, one attempt per result and no attachments. Each row passed twice.
+
+| Phase | Scenario | Passes |
+| --- | --- | --- |
+| 1 | Live API and keyboard recheck | 2/2 |
+| 1 | Mobile failure and live retry | 2/2 |
+| 1 | Public HTTP contract | 2/2 |
+| 2 | Session and CSRF proxy boundaries | 2/2 |
+| 2 | Protected account | 2/2 |
+| 2 | Register, persist, sign out, sign in and erase | 2/2 |
+| 3 | Partial progress and reload | 2/2 |
+| 3 | Correct, re-estimate, split and complete | 2/2 |
+| 3 | Isolation, archive, restore and deletion | 2/2 |
+| 3 | Keyboard, 360px, overnight sleep and exception | 2/2 |
+| 4 | Generate, activate, reload and advance time | 2/2 |
+| 4 | Reject and block stale activation | 2/2 |
+| 4 | Block empty capacity and acknowledge partial plan | 2/2 |
+| 4 | Preserve lock and isolate another account | 2/2 |
+
+An earlier 20/28 run exposed a text locator issue and authentication throttling. The outstanding amount now has separate emphasis. The repeated academic group waits 61 seconds for the existing limiter. Only the isolated browser test factory overrides the scheduling clock. Authentication retains real time. Chromium required Mac Terminal because the execution sandbox denied browser startup.

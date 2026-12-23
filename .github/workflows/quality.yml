@@ -1,0 +1,51 @@
+name: Quality
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.11.8'
+          enable-cache: false
+      - name: Audit frontend and isolated tooling lockfiles
+        run: python tools/audit.py
+      - name: Python quality and provider-independent tests
+        working-directory: backend
+        run: |
+          uv sync --locked
+          uv run --frozen ruff check .
+          uv run --frozen ruff format --check .
+          uv run --frozen mypy app tests
+          uv run --frozen pytest -q --tb=no tests/test_config.py tests/test_health.py tests/test_sessions.py
+      - name: Web quality and production build
+        working-directory: frontend
+        run: |
+          npm ci --no-audit
+          npm run lint
+          npm run format:check
+          npm run typecheck
+          npm test
+          npm run build

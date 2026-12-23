@@ -32,6 +32,9 @@ export default function Overview() {
         </h1>
         <p>{summary(items)}</p>
         <Link href="/courses">Manage courses →</Link>
+        <Link className="block mt-3" href="/schedule">
+          Review study schedule →
+        </Link>
       </section>
       <div className="columns">
         <section>

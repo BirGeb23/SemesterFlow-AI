@@ -11,6 +11,7 @@ export const config = {
   matcher: [
     "/account/:path*",
     "/workspace/:path*",
+    "/schedule/:path*",
     "/courses/:path*",
     "/assignments/:path*",
     "/availability/:path*",

@@ -138,7 +138,74 @@ def allocate(s: Snapshot) -> Proposal:
             previous = next_end
         return result
 
-    candidates = repairs = pair_checks = 0
+    candidates = repairs = pair_checks = consolidation_checks = 0
+
+    def room_end(i: int, block: Session) -> int:
+        """Latest legal end at this start, including rest before the next block."""
+        window = next(w for w in free if w.start <= block.start and block.end <= w.end)
+        stop = window.end
+        if i + 1 < len(sessions):
+            _, latest_end = trim(
+                block.start, sessions[i + 1].start, s.rest, busy, False, True
+            )
+            stop = min(stop, latest_end)
+        return stop
+
+    def consolidate() -> bool:
+        """Join two fragments only with a legal replacement for the freed slot."""
+        nonlocal candidates, repairs, consolidation_checks
+        for i, a in enumerate(sessions[:-1]):
+            b = sessions[i + 1]
+            if a.fixed or b.fixed or a.task != b.task:
+                continue
+            if consolidation_checks >= 128:
+                return False
+            consolidation_checks += 1
+            candidates += 1
+            d = day(a.start)
+            length = a.end - a.start
+            finish = b.end + length
+            if (
+                d != day(b.start)
+                or finish - b.start > s.maximum
+                or finish > cutoff(tasks[a.task])
+                or finish > room_end(i + 1, b)
+                or s.cap - used[d] < s.minimum
+            ):
+                continue
+            # A later dependent cannot overlap the extended block. An earlier
+            # dependent was already impossible because B had not finished.
+            options = []
+            for k in sorted(tasks):
+                t = tasks[k]
+                if k == a.task or left[k] < s.minimum or not ready(t) or t.due is None:
+                    continue
+                if consolidation_checks >= 128:
+                    return False
+                consolidation_checks += 1
+                candidates += 1
+                # The replacement stays inside A, preserving both adjacent gaps.
+                if release(t) > a.start:
+                    continue
+                space = min(length, cutoff(t) - a.start, s.cap - used[d])
+                if space >= s.minimum:
+                    options.append(
+                        (space - left[k], t.due, t.priority, t.assignment, k, space)
+                    )
+            if not options:
+                continue
+            _, _, _, _, key, available = min(options)
+            gain = min(left[key], available)
+            sessions[i] = Session(a.start, a.start + gain, key)
+            sessions[i + 1] = Session(b.start, finish, b.task)
+            ends[b.task] = max(ends[b.task], finish)
+            ends[key] = max(ends[key], a.start + gain)
+            placed[key] += gain
+            left[key] -= gain
+            used[d] += gain
+            repairs += 1
+            return True
+        return False
 
     def exchange() -> bool:
         """Exchange adjacent sessions only for a strict per-task improvement."""
@@ -158,13 +225,7 @@ def allocate(s: Snapshot) -> Proposal:
                 continue
             # A is unfinished so it has no scheduled unlocked successors.
             # cutoff includes the earliest fixed successor, if present.
-            window = next(w for w in free if w.start <= b.start and b.end <= w.end)
-            stop = min(window.end, cutoff(tasks[a.task]))
-            if i + 2 < len(sessions):
-                _, latest_end = trim(
-                    b.start, sessions[i + 2].start, s.rest, busy, False, True
-                )
-                stop = min(stop, latest_end)
+            stop = min(room_end(i + 1, b), cutoff(tasks[a.task]))
             gain = min(
                 left[a.task], s.maximum - old, s.cap - used[d], stop - b.start - old
             )
@@ -260,7 +321,11 @@ def allocate(s: Snapshot) -> Proposal:
             left[r.task] -= early + extra
             placed[r.task] += early + extra
             used[day(r.start)] += early + extra
-        if sum(placed.values()) == previous_total and not exchange():
+        if (
+            sum(placed.values()) == previous_total
+            and not exchange()
+            and not consolidate()
+        ):
             break
     balances = []
     for k, t in sorted(tasks.items()):

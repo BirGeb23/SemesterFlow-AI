@@ -357,10 +357,17 @@ def test_exploratory_two_window_quality() -> None:
             continue
         s = replace(pair(u, v), cap=cap)
         plan = generate(s)
-        assert plan == generate(replace(s, tasks=s.tasks[::-1]))
+        assert (
+            plan
+            == generate(s)
+            == generate(replace(s, tasks=s.tasks[::-1], intervals=s.intervals[::-1]))
+        )
+        validate(s, plan)
         assert sum(b.placed + (b.outstanding or 0) for b in plan.balances) == u + v
         if u + v > cap:
             limited += 1
+            assert plan.state == "partial"
+            assert all(b.reasons for b in plan.balances if b.outstanding)
             assert sum(b.placed for b in plan.balances) <= cap
             continue
 
@@ -379,7 +386,70 @@ def test_exploratory_two_window_quality() -> None:
         validate(s, witness)
         if (u, v) in original_misses:
             original_count += 1
-            assert sum(b.placed for b in plan.balances) >= v
-        else:
-            assert plan.state == "complete"
+            assert plan.repairs >= 1
+        assert plan.state == "complete"
+        assert all(b.outstanding == 0 for b in plan.balances)
     assert (feasible, limited, original_count) == (85, 20, 17)
+
+
+def test_consolidation_exact_and_bounded() -> None:
+    s = pair(25, 50)
+    p = generate(s)
+    assert p.sessions == (Session(X, X + 25, "b"), Session(X + 35, X + 85, "a"))
+    assert p.repairs == 1 and p.candidates <= 10
+    assert p.state == "complete"
+    validate(s, p)
+
+
+def test_consolidation_respects_deadlines_dependencies_and_limits() -> None:
+    s = pair(25, 50)
+    one, two = s.tasks
+    full = generate(s)
+    for blocked in (
+        replace(s, tasks=(replace(one, due=X + 60, priority=0), two)),
+        replace(s, tasks=(one, replace(two, assignment="a", requires=("a",)))),
+        replace(s, maximum=40, preferred=35),
+        replace(s, cap=70, maximum=60),
+        replace(s, reservations=(Session(X, X + 25, "a", True),)),
+        replace(s, reservations=(Session(X + 35, X + 60, "a", True),)),
+    ):
+        p = generate(blocked)
+        assert p.state == "partial" and p.repairs == 0
+        assert all(r.task == "a" for r in p.sessions)
+        assert all(r in p.sessions for r in blocked.reservations)
+        with pytest.raises(Review):
+            validate(blocked, full)
+
+
+@pytest.mark.parametrize("kind", ["sleep", "essential", "break", "unavailable"])
+def test_consolidation_protects_time(kind: str) -> None:
+    s = pair(25, 50)
+    blocked = replace(s, intervals=(*s.intervals, Span(X + 70, X + 85, kind)))
+    p = generate(blocked)
+    assert p.state == "partial" and p.repairs == 0
+    assert p.sessions[-1].end <= X + 70
+    with pytest.raises(Review):
+        validate(blocked, replace(generate(s), protected=p.protected))
+
+
+def test_consolidation_keeps_rest_before_lock() -> None:
+    s = pair(25, 50)
+    lock = Session(X + 90, X + 115, "c", True)
+    blocked = replace(
+        s,
+        tasks=(*s.tasks, Task("c", "c", 25, X + 130)),
+        reservations=(lock,),
+        intervals=(*s.intervals, Span(lock.start, lock.end)),
+    )
+    p = generate(blocked)
+    assert p.sessions[-1] == lock and p.sessions[-2].end <= lock.start - s.rest
+    assert p.repairs == 0 and p.state == "partial"
+    full = generate(s)
+    invalid = replace(
+        p,
+        state="complete",
+        sessions=(*full.sessions, lock),
+        balances=(*full.balances, p.balances[-1]),
+    )
+    with pytest.raises(Review):
+        validate(blocked, invalid)

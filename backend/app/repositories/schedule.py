@@ -16,7 +16,7 @@ from app.repositories.academic import Records, Row, conflict, fingerprint
 from app.scheduling.calendar import boundaries, instant, minute
 from app.scheduling.model import Proposal, Review, Session, Snapshot
 
-ENGINE = "greedy-2"
+ENGINE = "greedy-3"
 
 
 def provenance() -> str:

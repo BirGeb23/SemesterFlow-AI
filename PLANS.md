@@ -81,7 +81,7 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 - [x] Run frozen-clock Pytest cases, timezone and interval fixtures, concurrent activation tests and browser preview/rejection flows (FR-PLAN-01, FR-PLAN-02, FR-PLAN-03, FR-PLAN-04, FR-PLAN-05, FR-WORK-02, FR-WORK-03, FR-WORK-05, NFR-TIME-01, NFR-STATE-01).
 - [x] In Playwright, create a course and assignment, enter an estimate and availability, generate and review sessions, activate, reload and verify the saved schedule. Advance the test clock without recording progress and verify demand is unchanged.
 
-**Pass** — All known feasible baseline cases place 100% of demand on time. The two-window shortage fixture places 120 of 180 minutes. Empty or incomplete results fail feasible fixtures. Identical inputs yield identical allocations. Zero hard violations, zero unexplained missing minutes and at most one active plan per student across the test suite.
+**Pass** — All known feasible baseline cases place 100% of demand on time. The two-window shortage fixture places 120 of 180 minutes. The unequal-window regression places 100 of 100 minutes. Empty or incomplete results fail feasible fixtures. Identical inputs yield identical allocations. Zero hard violations, zero unexplained missing minutes and at most one active plan per student across the test suite.
 
 ## Phase 5 — Workload and deadline risk
 

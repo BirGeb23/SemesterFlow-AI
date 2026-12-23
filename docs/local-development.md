@@ -78,8 +78,19 @@ Open [localhost](http://localhost:3000/) and check for Connected. Visit Create a
 
 ## Try Phase 4
 
+Use a separate fresh synthetic student for each exercise. For both exercises set Account → Time zone to UTC and save. Set Daily study limit to 240, Shortest session to 25, Preferred session to 50, Longest session to 90 and Required break to 10 minutes. Click Save preferences. Use normal priority, a term covering tomorrow in UTC and a two-day horizon including today. Set all weekly rules to UTC, effective tomorrow on tomorrow's weekday. Do not add other work or rules.
+
+### Two unequal windows
+
+1. Open Workspace → Courses. Add a term and a course called Design. Open Design. Add two independent assignments called Task A and Task B, with initial estimates of 60 and 40 minutes respectively. Give both the same confirmed deadline tomorrow at 11:10 UTC.
+2. Open Availability → New weekly interval. Choose available, 09:00–09:40 and click Add interval. Repeat with 09:50–10:50. Leave the ten-minute gap free of commitments.
+3. Open Schedule → Planning horizon → 2 days → Generate preview. Expect Task B at 09:00–09:40 followed by Task A at 09:50–10:50. Verify 100 minutes scheduled, zero known unplaced, zero unknown estimates and complete status.
+4. Activate, reload and confirm the same times. Verify the assignments still require 60 and 40 minutes. Delete only the disposable test student when finished.
+
+### Full and partial review
+
 1. Use the full authenticated setup above and a synthetic student. Choose UTC in Account. For an easy example, use tomorrow's UTC date and weekday, even if your local weekday is different.
-2. In Courses create a term covering tomorrow, a course called Design, and Portfolio with 120 minutes due tomorrow at 11:10 UTC. Leave the default session preferences in place.
+2. In Courses create a term covering tomorrow, a course called Design, and Portfolio with 120 minutes due tomorrow at 11:10 UTC. Use the preferences above.
 3. In Availability add two weekly available intervals on tomorrow's weekday, 09:00–10:00 and 10:10–11:10 UTC, effective tomorrow. Keep the intervening ten minutes free for rest.
 4. In Schedule choose two days including today and generate. Expect two 60-minute sessions, 120 scheduled, zero unplaced. Activate and reload. The assignment still has 120 minutes of remaining work.
 5. Lock the first block, regenerate and verify its time. Reject the preview and check the current schedule remains. Unlock it. Revise remaining effort to 180 and regenerate. Expect 120 placed and 60 unplaced. Review the gap before explicitly acknowledging a partial plan.
@@ -108,7 +119,7 @@ PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --reporter=list,html
 npx --no-install playwright show-report
 ```
 
-Expect 68 backend passes, 17 frontend passes and 14 Playwright passes per run. Use the repeated command below for 28 executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
+Expect 74 backend passes, 17 frontend passes and 14 Playwright passes per run. Use the repeated command below for 28 executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
 
 ## Repeat just the Chromium and HTTP checks
 

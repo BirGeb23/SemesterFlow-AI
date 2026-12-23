@@ -36,6 +36,7 @@ repeat
         rank legal candidates and insert the best block
         debit its task and day exactly once
     extend eligible blocks without changing locks
+    when placement stalls, try one improving adjacent exchange and repeat
 until no additional minutes are placed
 reconcile known balances and label unresolved tasks
 independently validate
@@ -43,6 +44,18 @@ relock owner, reject changed revision or base, persist draft
 ```
 
 Known pending = reserved + newly placed + explicitly unplaced. Unknown effort remains null. Reasons include missing time, missing deadline, passed deadline, unknown effort, parent review, below minimum, unresolved prerequisite, missing availability, beyond horizon and algorithm did not place. Zero active tasks means no work. Pending tasks with no sessions are blocked. Both prevent activation. Partial proposals require separate acknowledgment. A heuristic gap or horizon cutoff makes no assertion of mathematical infeasibility.
+
+## Adjacent exchange correction · greedy-2
+
+In the 09:00–09:40 and 09:50–10:50 fixture both normal-priority tasks are due at 11:10. Lower slack puts A (60) first. Shortening its first session to 35 to leave a legal 25-minute tail cannot free enough room for B (40) plus that tail and a break in the last hour. Extension previously restored A to 40, leaving 20 below the minimum. Choosing a different first length alone cannot place both tasks. The corrected result places B for 40 first and A for 60 second. The same 100 minutes reconcile with zero outstanding.
+
+Keep the ranking and existing duration repair. Once insertion and extension stall, scan consecutive unlocked pairs in chronological order, at most 128 eligible pair evaluations per generation, counted separately from the 128 tail adjustments. Both blocks must share a local date. Move the second block intact inside the first slot only if its prerequisites still finish in time. Move the first to the second start and extend it within its window, deadline, fixed-successor cutoff, daily budget, maximum length and qualifying rest before the next block. Accept only a positive minute gain with no reduction of any other task’s minutes. Some work can move later within its deadline. Restart exhaustive direct insertion and extension after each success. Pair checks count as candidates and accepted exchanges as repairs. The unchanged independent validator checks the final result. Existing greedy-1 versions remain stored and show as stale. Generate a new preview before approval.
+
+The regression checks exact sessions and repeated and reversed inputs. In 24 small cases the test enumerates both whole-task orders for first windows of 25–50 minutes in five-minute steps and second windows 5–20 minutes longer in five-minute steps. All reached full allocation. Negative checks cover deadlines, dependencies, locks, caps and rest. A follow-up task tests insertion after exchange. This neighborhood excludes cross-day moves, nonadjacent exchanges and multi-block permutations. Further avoidable gaps are possible.
+
+A wider exploratory sweep used unequal whole-task windows u < v from 25 through 65 in steps of five, u + 10 + v ≤ 130, with matching task sizes, the same deadline and caps of 90, 105 and 135. All 105 results conserved minutes and repeated identically with reversed tasks. Twenty had insufficient daily cap. For the other 85 the validator accepted the full shorter-first solution. The engine completed 68 and left 17 partial. For example with windows of 25 and 50 and cap 135, it splits the longer task across both windows and leaves the shorter task out. The exchange moves two different already allocated tasks. It cannot merge two blocks of one task to make room for a third, previously absent block. This broader sweep is exploratory evidence outside the approved baseline fixture set.
+
+A fresh synthetic API check through localhost:3000 placed B then A for tomorrow UTC, activated the proposal and read back identical sessions. The temporary account was erased through reauthentication.
 
 ## Independent validation
 
@@ -80,6 +93,19 @@ From backend run `uv run --frozen python -m benchmarks.schedule`. The fixture us
 
 Suggested local regression investigation thresholds for these fixtures are 100 ms combined median and 8 MiB traced peak. These are proposals, not service guarantees. Generation admits two concurrent calculations per API process. The snapshot limits active tasks to 100, rules to 128, dated events and retained reservations to 512 each. Generation checks the two-million-candidate and 512-block limits after insertion. The existing unpaginated workspace still reads all owner history before filtering. Highly fragmented calendars, heavy history and simultaneous load are outside these measurements. Larger cases need profiling before relaxing bounds.
 
+### Correction benchmark comparison
+
+Same command and fixtures. Baseline is the last pre-correction manual review run. Combined time sums the two component medians in milliseconds. Each of three repeated proposals matched its warm-up result. Placed and outstanding are minutes. Only the 50-task fortnight changed allocation, gaining 15 minutes. Peak traced allocation stayed below 1.4 MiB.
+
+| Tasks / days | Prior combined | Engine | Validator | Combined | Candidates | Peak KiB | Placed | Outstanding | Repairs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 / 7 | 2.17 | 0.72 | 1.46 | 2.18 | 571 | 404 | 850 | 0 | 7 |
+| 10 / 14 | 4.81 | 1.28 | 3.82 | 5.10 | 1257 | 1376 | 850 | 0 | 7 |
+| 50 / 7 | 4.95 | 3.87 | 1.23 | 5.10 | 4555 | 453 | 1680 | 2470 | 25 |
+| 50 / 14 | 15.81 | 12.97 | 2.72 | 15.69 | 17317 | 1392 | 3250 | 900 | 41 |
+| 100 / 7 | 7.87 | 6.80 | 1.36 | 8.16 | 8944 | 461 | 1680 | 6570 | 15 |
+| 100 / 14 | 24.35 | 21.82 | 2.82 | 24.64 | 34305 | 1399 | 3360 | 4890 | 50 |
+
 ## Local acceptance evidence · December 23, 2026
 
 Baseline main d68c709 included merged PR #6. Revision 0005, both [baseline CI jobs](https://github.com/BirGeb23/SemesterFlow-AI/actions/runs/51241463778), 43 backend tests, 14 frontend tests and the prior 20 browser and HTTP results were checked before implementation. See [commands](local-development.md#verify) for reproduction. The PR checks provide the authoritative hosted results per commit.
@@ -92,14 +118,14 @@ Baseline main d68c709 included merged PR #6. Revision 0005, both [baseline CI jo
 | Database | Passed blank installation, seeded migration, rollback and reapplication on disposable schema, drift check and upgrade to 0006. Development account and preference checksums matched before and after upgrade. |
 | API and privacy | Passed owner boundaries, stale and competing activation, replay, atomic failure, retention and account erasure checks. |
 | Student review | Passed mobile width, preview, explicit decisions, partial acknowledgment, persistence and account isolation. Keyboard and focus checks are targeted. Manual assistive technology testing remains open. |
-| Regression and quality | 68 backend and 17 frontend tests passed. Ruff, mypy, ESLint, Prettier, TypeScript and production build passed. |
+| Regression and quality | 74 backend (68 original and six additional) and 17 frontend tests passed. Ruff, mypy, ESLint, Prettier, TypeScript and production build passed. |
 | Security | Frontend audit clear. Seven moderate package entries remain tied to the same three [isolated CLI advisories](phase-2-security.md). No affected package paths in either Next build trace. Credential pattern scans of tracked files, static JS and the final report found no matches. No change to accepted local-only synthetic boundaries. |
 | Performance | Six reproducible cases above. Full application load testing was outside scope. |
 | Release | Hosted A and B only. Firebase Auth emulator and Chromium remain local. Personal approval and merge pending. |
 
 ### Local Playwright evidence
 
-The Mac Terminal report at 09:37 local time recorded 28 expected in 87.8 seconds, zero unexpected, flaky or skipped, one attempt per result and no attachments. Each row passed twice.
+The Mac Terminal report at 14:14 local time recorded 28 expected in 89.95 seconds, zero unexpected, flaky or skipped, one attempt per result and no attachments. Each row passed twice.
 
 | Phase | Scenario | Passes |
 | --- | --- | --- |

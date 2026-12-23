@@ -20,7 +20,7 @@ Academic Recovery Mode needs a trustworthy record of completed work and an expla
 | backend/app/ai | Gemini adapter, prompts, strict output schemas, proposal validation and a small registry of permitted tools. |
 | backend/app/integrations | Provider-specific adapters. Google Calendar is deferred. No calendar permissions in the core MVP. |
 
-The scheduler accepts a snapshot and returns data. It has no access to the network, database, model or implicit current time. This lets tests reproduce a disrupted week exactly. Reusable terms, student-defined course labels, flexible assessment types and local time rules avoid assumptions about universities, disciplines, credit systems or semester length.
+The greedy-2 scheduler tries bounded adjacent session exchanges before independent validation. The scheduler accepts a snapshot and returns data. It has no access to the network, database, model or implicit current time. This lets tests reproduce a disrupted week exactly. Reusable terms, student-defined course labels, flexible assessment types and local time rules avoid assumptions about universities, disciplines, credit systems or semester length.
 
 ```mermaid
 flowchart LR

@@ -10,6 +10,8 @@ Start the full local stack below, register a synthetic account and follow **Open
 
 ## Review a study schedule
 
+Follow the [two-window exercise](docs/local-development.md#two-unequal-windows) to verify the scheduler fits 100 minutes across unequal windows.
+
 With the full local stack running, open [Schedule](http://localhost:3000/schedule) from Workspace. Set a horizon of 1–14 dates and generate a preview. Review the agenda, unplaced work, protected time and any missing estimates. Only Activate schedule replaces the current plan. Partial plans require acknowledgment. Scheduled time alone never changes actual progress. See the [synthetic walkthrough](docs/local-development.md#try-phase-4).
 
 ## Local accounts and storage

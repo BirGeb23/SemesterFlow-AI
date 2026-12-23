@@ -1,6 +1,7 @@
 from alembic import context
 
 import app.db.academic  # noqa: F401
+import app.db.schedule  # noqa: F401
 from app.core.config import Settings
 from app.db.connection import connect
 from app.db.models import Base

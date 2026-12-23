@@ -6,15 +6,29 @@ export type Item = {
 };
 export type Term = Item & { starts_on: string; ends_on: string };
 export type Course = Item & { term_id: string; code: string | null };
-export type Assignment = Item & {
-  course_id: string;
-  priority: string;
-  initial_estimate_minutes: number | null;
-  due_at: string | null;
-  due_zone: string | null;
-  pending_due_date: string | null;
-  completed_at: string | null;
+export type Effort = {
+  known_minutes: number;
+  unknown_count: number;
+  actual_minutes: number;
 };
+export type Log = {
+  id: string;
+  revision: number;
+  worked_at: string;
+  actual_minutes: number;
+};
+export type Assignment = Item &
+  Effort & {
+    logs: Log[];
+    remaining_estimate_minutes: number | null;
+    course_id: string;
+    priority: string;
+    initial_estimate_minutes: number | null;
+    due_at: string | null;
+    due_zone: string | null;
+    pending_due_date: string | null;
+    completed_at: string | null;
+  };
 export type Data = {
   me: { id: string; timezone: string };
   terms: Term[];
@@ -57,4 +71,17 @@ export function active(d: Data) {
     (a) => !a.archived_at && courses.some((c) => c.id === a.course_id),
   );
   return { terms, courses, assignments };
+}
+export function summary(
+  items: Pick<Effort, "known_minutes" | "unknown_count">[],
+) {
+  const known = items.reduce((n, i) => n + i.known_minutes, 0);
+  const missing = items.reduce((n, i) => n + i.unknown_count, 0);
+  return (
+    known +
+    " known min remaining · " +
+    missing +
+    " unknown " +
+    (missing === 1 ? "estimate" : "estimates")
+  );
 }

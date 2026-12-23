@@ -1,4 +1,5 @@
 "use client";
+import { Progress } from "@/components/academic/progress";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useData, Actions } from "@/components/academic/shared";
@@ -27,6 +28,7 @@ export default function AssignmentPage() {
               {a.initial_estimate_minutes && "min"}
             </p>
           </section>
+          <Progress a={a} writable={active(d).assignments.includes(a)} />
         </div>
         <section key={a.revision}>
           <h2>Assignment details</h2>

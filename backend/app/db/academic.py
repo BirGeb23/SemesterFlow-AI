@@ -2,12 +2,14 @@ from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     Column,
     Date,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Identity,
     Index,
     Integer,
     String,
@@ -75,6 +77,24 @@ courses = record(
     *parent("term_id", "academic_terms"),
     Column("code", String(40)),
 )
+
+
+def budget() -> tuple[Any, ...]:
+    return (
+        Column("initial_estimate_minutes", Integer),
+        Column("completed_at", DateTime(timezone=True)),
+        Column("remaining_estimate_minutes", Integer),
+        Column("baseline_sequence", BigInteger),
+        Column(
+            "baseline_actual_minutes", BigInteger, server_default="0", nullable=False
+        ),
+        CheckConstraint(
+            "initial_estimate_minutes>0 AND remaining_estimate_minutes>0 "
+            "AND baseline_actual_minutes>=0"
+        ),
+    )
+
+
 assignments = record(
     "assignments",
     *label(),
@@ -83,13 +103,20 @@ assignments = record(
     Column("due_at", DateTime(timezone=True)),
     Column("due_zone", String(64)),
     Column("pending_due_date", Date),
-    Column("initial_estimate_minutes", Integer),
-    Column("completed_at", DateTime(timezone=True)),
+    *budget(),
     CheckConstraint("priority IN ('low','normal','high')"),
-    CheckConstraint("initial_estimate_minutes>0"),
     CheckConstraint(
         "(due_at IS NULL AND due_zone IS NULL) OR (due_at IS NOT NULL "
         "AND due_zone IS NOT NULL AND pending_due_date IS NULL)"
     ),
     Index("ix_owner_due", "user_id", "due_at", "id"),
+)
+
+work_logs = record(
+    "work_logs",
+    *parent("assignment_id", "assignments"),
+    Column("sequence", BigInteger, Identity(always=True), unique=True, nullable=False),
+    Column("actual_minutes", Integer, nullable=False),
+    Column("worked_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint("actual_minutes>0"),
 )

@@ -183,3 +183,80 @@ def test_saved_assignment(api: Client) -> None:
     assert api.read(url)["due_at"] == row["due_at"]
     api.read(url, True, 404)
     assert not api.read("assignments", True)
+
+
+def log_work(api: Client, path: str, minutes: int, **extra: Any) -> Row:
+    data = dict(revision=api.read(path)["revision"], actual_minutes=minutes, **extra)
+    return dict(api.send_data(path + "/work-logs", data))
+
+
+def change(api: Client, path: str, status: int = 200, **values: Any) -> Row:
+    return dict(
+        api.send_data(
+            path, dict(revision=api.read(path)["revision"], **values), "PATCH", status
+        )
+    )
+
+
+def test_duplicate_and_correction(api: Client) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = task(api)
+    key = str(uuid4())
+    body = dict(revision=1, actual_minutes=30)
+
+    def submit(_: int) -> Row:
+        return dict(api.send_data(path + "/work-logs", body, key=key))
+
+    with ThreadPoolExecutor(2) as workers:
+        one, two = workers.map(submit, range(2))
+    assert one == two and api.read("revision") == 4
+    assert api.read(path)["known_minutes"] == 150
+    assert api.read(path + "/work-logs") == [one]
+    url = "work-logs/" + one["id"]
+    api.send_data(url, dict(revision=1, actual_minutes=20), "PATCH", 404, other=True)
+    api.send_data(url, dict(revision=1, actual_minutes=20), "PATCH", 200)
+    assert api.read(path)["known_minutes"] == 160
+    assert submit(1)["actual_minutes"] == 20
+    api.send_data(
+        path + "/work-logs", dict(body, actual_minutes=20), status=409, key=key
+    )
+    assert api.read("revision") == 5
+    api.send_data(path, dict(revision=3, confirmation="DELETE"), "DELETE", 409)
+    for minutes in (0, -1, 0.5, True):
+        api.send_data(
+            path + "/work-logs", dict(revision=3, actual_minutes=minutes), status=422
+        )
+
+
+@pytest.mark.parametrize("minutes", [120, 150])
+def test_exhausted(api: Client, minutes: int) -> None:
+    path = task(api, 120)
+    before = log_work(api, path, minutes)
+    a = api.read(path)
+    assert not a["completed_at"] and a["unknown_count"] == 1
+    change(api, path, remaining_estimate_minutes=40)
+    after = log_work(api, path, 10, worked_at="2020-01-01T00:00:00Z")
+    for log, expected in [(before, 30), (after, 20)]:
+        api.send_data(
+            "work-logs/" + log["id"], dict(revision=1, actual_minutes=20), "PATCH", 200
+        )
+        a = api.read(path)
+        assert a["known_minutes"] == expected and a["initial_estimate_minutes"] == 120
+        assert a["baseline_actual_minutes"] == 20
+
+
+def test_completion(api: Client) -> None:
+    path = task(api, 120)
+    log = log_work(api, path, 75)
+    a = change(api, path, completed=True)
+    assert a["actual_minutes"] == 75 and a["known_minutes"] == a["unknown_count"] == 0
+    api.send_data(
+        "work-logs/" + log["id"], dict(revision=1, actual_minutes=60), "PATCH", 200
+    )
+    assert api.read(path)["completed_at"] == a["completed_at"]
+    change(api, path, 409, completed=False)
+    a = change(api, path, completed=False, remaining_estimate_minutes=35)
+    assert a["actual_minutes"] == 60 and a["known_minutes"] == 35
+    change(api, path, archived=True)
+    assert change(api, path, archived=False)["known_minutes"] == 35

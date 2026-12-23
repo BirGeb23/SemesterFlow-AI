@@ -6,9 +6,19 @@ from pydantic import AwareDatetime
 from starlette.convertors import StringConvertor, register_url_convertor
 
 from app.api.v1.identity import DB, Principal, guard
-from app.db.academic import assignments, courses, terms
+from app.db.academic import assignments, courses, terms, work_logs
 from app.repositories.academic import Records, Row, conflict, now, public
-from app.schemas.academic import Assignment, Course, Patch, Removal, Term, normalize
+from app.schemas.academic import (
+    Assignment,
+    Correction,
+    Course,
+    Log,
+    Patch,
+    Removal,
+    Term,
+    normalize,
+)
+from app.services.progress import transition, views
 
 
 class ResourceKind(StringConvertor):
@@ -30,7 +40,7 @@ tables = {"terms": terms, "courses": courses, "assignments": assignments}
 fields = {
     "terms": {"starts_on", "ends_on"},
     "courses": {"code"},
-    "assignments": {"priority", "deadline"},
+    "assignments": {"priority", "deadline", "remaining_estimate_minutes", "completed"},
 }
 
 
@@ -48,7 +58,8 @@ def create(
     check_parent(repo, data)
     t = tables[kind]
     existing = repo.replay(t, key, data)
-    return public(existing or repo.insert(t, key, data, normalize(data.copy())))
+    row = existing or repo.insert(t, key, data, normalize(data.copy()))
+    return views(repo, [row])[0] if kind == "assignments" else public(row)
 
 
 @router.post("/terms", status_code=201)
@@ -107,12 +118,13 @@ def listing(
             and (not due_from or (r["due_at"] and r["due_at"] >= due_from))
             and (not due_to or (r["due_at"] and r["due_at"] <= due_to))
         ]
-    return [public(row) for row in rows]
+    return views(repo, rows) if kind == "assignments" else [public(row) for row in rows]
 
 
 @router.get("/{kind:academic}/{id}")
 def detail(repo: Store, kind: Kind, id: UUID) -> Row:
-    return public(repo.get(tables[kind], id))
+    row = repo.get(tables[kind], id)
+    return views(repo, [row])[0] if kind == "assignments" else public(row)
 
 
 @router.patch("/{kind:academic}/{id}")
@@ -128,12 +140,17 @@ def edit(repo: Store, kind: Kind, id: UUID, data: Patch) -> Row:
         raise HTTPException(422, "Invalid fields for this record.")
     if row["archived_at"] and values != {"archived": False}:
         raise conflict("Restore this record first.")
+    if "archived" in values and len(values) != 1:
+        raise conflict("Archive separately.")
+    if kind == "assignments":
+        transition(row, values, repo.rows(work_logs, assignment_id=id))
     if "archived" in values:
         values["archived_at"] = now() if values.pop("archived") else None
     if kind == "terms":
         for field in ("starts_on", "ends_on"):
             values.setdefault(field, row[field])
-    return public(repo.update(tables[kind], row, data.revision, normalize(values)))
+    result = repo.update(tables[kind], row, data.revision, normalize(values))
+    return views(repo, [result])[0] if kind == "assignments" else public(result)
 
 
 @router.delete("/{kind:academic}/{id}", status_code=204)
@@ -143,8 +160,65 @@ def remove(repo: Store, kind: Kind, id: UUID, data: Removal) -> Response:
     if (
         (kind == "terms" and repo.rows(courses, term_id=id))
         or (kind == "courses" and repo.rows(assignments, course_id=id))
+        or (
+            kind == "assignments"
+            and (
+                repo.rows(work_logs, assignment_id=id)
+                or row["remaining_estimate_minutes"]
+            )
+        )
         or row.get("completed_at")
     ):
         raise conflict("This record has history or dependents. Archive it instead.")
     repo.delete(tables[kind], row, data.revision)
     return Response(status_code=204)
+
+
+@router.get("/assignments/{id}/work-logs")
+def logs(repo: Store, id: UUID) -> list[Row]:
+    repo.get(assignments, id)
+    return [public(log) for log in repo.rows(work_logs, assignment_id=id)]
+
+
+@router.post("/assignments/{id}/work-logs", status_code=201)
+def record_log(repo: Store, id: UUID, data: Log, key: Key) -> Row:
+    row = repo.get(assignments, id)
+    payload = dict(data.model_dump(), assignment_id=id)
+    prior = repo.replay(work_logs, key, payload)
+    if prior:
+        return public(prior)
+    check_parent(repo, row)
+    if row["completed_at"] or row["archived_at"]:
+        raise conflict("Restore and reopen work before logging.")
+    if data.worked_at and data.worked_at > now():
+        raise conflict("Only confirmed past work can be logged.")
+    repo.update(assignments, row, data.revision, {}, force=True)
+    return public(
+        repo.insert(
+            work_logs,
+            key,
+            payload,
+            dict(
+                assignment_id=id,
+                actual_minutes=data.actual_minutes,
+                worked_at=data.worked_at or now(),
+            ),
+        )
+    )
+
+
+@router.patch("/work-logs/{id}")
+def correct_log(repo: Store, id: UUID, data: Correction) -> Row:
+    log = repo.get(work_logs, id)
+    row = repo.get(assignments, log["assignment_id"], True)
+    check_parent(repo, row)
+    result = repo.update(
+        work_logs, log, data.revision, dict(actual_minutes=data.actual_minutes)
+    )
+    diff = data.actual_minutes - log["actual_minutes"]
+    if diff:
+        values = {}
+        if log["sequence"] <= (row["baseline_sequence"] or 0):
+            values["baseline_actual_minutes"] = row["baseline_actual_minutes"] + diff
+        repo.update(assignments, row, row["revision"], values, force=True)
+    return public(result)

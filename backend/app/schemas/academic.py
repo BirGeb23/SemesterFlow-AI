@@ -4,7 +4,15 @@ from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StringConstraints
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictInt,
+    StringConstraints,
+)
 
 from app.repositories.academic import Row
 
@@ -72,6 +80,8 @@ class Assignment(Form):
 
 
 class Patch(Form):
+    completed: StrictBool | None = None
+    remaining_estimate_minutes: Minutes | None = None
     revision: Revision
     title: Title | None = None
     archived: bool | None = None
@@ -104,3 +114,14 @@ def normalize(data: Row) -> Row:
     if "starts_on" in data and data["ends_on"] < data["starts_on"]:
         raise HTTPException(422, "End date must follow or equal start date.")
     return data
+
+
+class Log(Form):
+    revision: Revision
+    actual_minutes: Minutes
+    worked_at: AwareDatetime | None = None
+
+
+class Correction(Form):
+    revision: Revision
+    actual_minutes: Minutes

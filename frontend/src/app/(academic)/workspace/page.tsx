@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useData } from "@/components/academic/shared";
 import { List } from "@/components/academic/records";
-import { active } from "@/lib/academic";
+import { active, summary } from "@/lib/academic";
 export default function Overview() {
   const d = useData(),
     { terms, courses, assignments } = active(d);
@@ -17,7 +17,11 @@ export default function Overview() {
         choices.some((c) => c.id === a.course_id) &&
         (!course || course === a.course_id),
     )
-    .sort((a, b) => (a.due_at ?? "z").localeCompare(b.due_at ?? "z"));
+    .sort(
+      (a, b) =>
+        (a.due_at ?? "z").localeCompare(b.due_at ?? "z") ||
+        a.id.localeCompare(b.id),
+    );
   return (
     <>
       <section className="hero">
@@ -26,12 +30,19 @@ export default function Overview() {
           {items.length} open{" "}
           {items.length === 1 ? "assignment" : "assignments"}
         </h1>
+        <p>{summary(items)}</p>
         <Link href="/courses">Manage courses →</Link>
       </section>
       <div className="columns">
         <section>
           <h2>Upcoming deadlines</h2>
-          <List items={items} />
+          <List items={items.filter((i) => i.due_at)} />
+          {items.some((i) => !i.due_at) && (
+            <>
+              <h2>Deadlines to confirm</h2>
+              <List items={items.filter((i) => !i.due_at)} />
+            </>
+          )}
         </section>
         <section>
           <h2>Browse courses</h2>

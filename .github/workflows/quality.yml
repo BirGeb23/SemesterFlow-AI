@@ -39,7 +39,7 @@ jobs:
           uv run --frozen ruff check .
           uv run --frozen ruff format --check .
           uv run --frozen mypy app tests
-          uv run --frozen pytest -q --tb=no tests/test_config.py tests/test_health.py tests/test_sessions.py
+          uv run --frozen pytest -q --tb=no tests/test_config.py tests/test_health.py tests/test_sessions.py tests/test_workload.py
       - name: Web quality and production build
         working-directory: frontend
         run: |

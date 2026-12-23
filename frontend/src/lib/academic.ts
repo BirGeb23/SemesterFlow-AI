@@ -12,6 +12,7 @@ export type Effort = {
   actual_minutes: number;
 };
 export type Log = {
+  subtask_id: string | null;
   id: string;
   revision: number;
   worked_at: string;
@@ -20,6 +21,9 @@ export type Log = {
 export type Assignment = Item &
   Effort & {
     logs: Log[];
+    subtasks: Step[];
+    estimate_mode: "whole" | "steps";
+    review_required?: boolean;
     remaining_estimate_minutes: number | null;
     course_id: string;
     priority: string;
@@ -85,3 +89,11 @@ export function summary(
     (missing === 1 ? "estimate" : "estimates")
   );
 }
+
+export type Step = Item &
+  Effort & {
+    initial_estimate_minutes: number | null;
+    completed_at: string | null;
+    display_order: number;
+    prerequisites: string[];
+  };

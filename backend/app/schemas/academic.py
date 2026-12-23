@@ -117,6 +117,7 @@ def normalize(data: Row) -> Row:
 
 
 class Log(Form):
+    subtask_id: UUID | None = None
     revision: Revision
     actual_minutes: Minutes
     worked_at: AwareDatetime | None = None
@@ -125,3 +126,30 @@ class Log(Form):
 class Correction(Form):
     revision: Revision
     actual_minutes: Minutes
+
+
+class Step(Form):
+    title: Title
+    initial_estimate_minutes: Minutes | None = None
+
+
+class Split(Form):
+    revision: Revision
+    steps: list[Step] = Field(min_length=1, max_length=32)
+    confirmed: StrictBool
+    revise_balance: StrictBool = False
+
+
+class StepPatch(Form):
+    revision: Revision
+    title: Title | None = None
+    display_order: StrictInt | None = Field(None, ge=0, le=1000000)
+    remaining_estimate_minutes: Minutes | None = None
+    completed: StrictBool | None = None
+    archived: StrictBool | None = None
+    acknowledge: StrictBool = False
+
+
+class Dependencies(Form):
+    revision: Revision
+    prerequisites: list[UUID]

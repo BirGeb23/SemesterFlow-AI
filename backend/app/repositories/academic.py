@@ -121,3 +121,28 @@ class Records:
             t.delete().where(t.c.user_id == self.user.id, t.c.id == row["id"])
         )
         self.changed()
+
+    def dependencies(self, assignment_id: UUID | None = None) -> dict[UUID, set[UUID]]:
+        from app.db.academic import edges
+
+        query = select(edges).where(edges.c.user_id == self.user.id)
+        if assignment_id:
+            query = query.where(edges.c.assignment_id == assignment_id)
+        graph: dict[UUID, set[UUID]] = {}
+        for edge in self.db.execute(query):
+            graph.setdefault(edge.dependent_id, set()).add(edge.prerequisite_id)
+        return graph
+
+    def replace(self, step: Row, ids: set[UUID]) -> None:
+        from app.db.academic import edges
+
+        keys = dict(
+            user_id=self.user.id,
+            assignment_id=step["assignment_id"],
+            dependent_id=step["id"],
+        )
+        self.db.execute(edges.delete().filter_by(**keys))
+        if ids:
+            self.db.execute(
+                edges.insert(), [dict(keys, prerequisite_id=i) for i in ids]
+            )

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.academic import router
 from app.api.v1.identity import DB, current
+from app.api.v1.steps import router as step_router
 from app.core.config import Settings
 from app.db.connection import connect
 from app.db.models import AuthSession, User
@@ -53,6 +54,7 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[Client]:
     app.state.engine = engine
     app.state.origins = [origin]
     app.include_router(router)
+    app.include_router(step_router)
     ids = [uuid4(), uuid4()]
 
     def principal(request: Request, db: DB) -> tuple[User, AuthSession]:
@@ -260,3 +262,116 @@ def test_completion(api: Client) -> None:
     assert a["actual_minutes"] == 60 and a["known_minutes"] == 35
     change(api, path, archived=True)
     assert change(api, path, archived=False)["known_minutes"] == 35
+
+
+def split(api: Client, path: str) -> list[Row]:
+    return list(
+        api.send_data(
+            path + "/subtasks",
+            dict(
+                revision=api.read(path)["revision"],
+                steps=[
+                    dict(title="Read", initial_estimate_minutes=60),
+                    dict(title="Write", initial_estimate_minutes=90),
+                ],
+                confirmed=True,
+                revise_balance=True,
+            ),
+        )
+    )
+
+
+def test_split_and_history(api: Client) -> None:
+    path = task(api, 300)
+    first = log_work(api, path, 120)
+    body = dict(
+        revision=2,
+        steps=[
+            dict(title="A", initial_estimate_minutes=60),
+            dict(title="B", initial_estimate_minutes=120),
+        ],
+        confirmed=False,
+    )
+    api.send_data(path + "/subtasks", body, status=409)
+    assert api.read(path)["subtasks"] == []
+    steps = api.send_data(path + "/subtasks", dict(body, confirmed=True))
+    a = api.read(path)
+    assert (
+        a["logs"] == [first]
+        and a["actual_minutes"] == 120
+        and a["known_minutes"] == 180
+    )
+    api.send_data(
+        path + "/work-logs", dict(revision=a["revision"], actual_minutes=10), status=409
+    )
+    url = "subtasks/" + steps[0]["id"]
+    change(api, url, 409, archived=True)
+    change(api, url, archived=True, acknowledge=True)
+    assert api.read(path)["known_minutes"] == 120
+    change(api, url, archived=False)
+    assert api.read(path)["known_minutes"] == 180
+    change(api, path, 409, completed=True)
+    for step in steps:
+        change(api, "subtasks/" + step["id"], completed=True)
+    assert api.read(path)["review_required"] and not api.read(path)["completed_at"]
+    change(api, path, completed=True)
+    change(api, url, 409, completed=False, remaining_estimate_minutes=45)
+    change(api, path, completed=False)
+    change(api, url, completed=False, remaining_estimate_minutes=45)
+    assert api.read(path)["known_minutes"] == 45
+
+
+def test_graph_and_leaf(api: Client) -> None:
+    path = task(api)
+    left, right = split(api, path)
+    x, y = left["id"], right["id"]
+    other = split(api, task(api))[0]["id"]
+    key = str(uuid4())
+    data = dict(revision=2, subtask_id=x, actual_minutes=30)
+    for _ in range(2):
+        api.send_data(path + "/work-logs", data, key=key)
+        assert api.read(path)["known_minutes"] == 120
+    api.send_data(path + "/work-logs", dict(data, subtask_id=other), status=409)
+    api.read("subtasks/" + x, True, 404)
+
+    def link(step: str, req: list[str], status: int) -> None:
+        url = "subtasks/" + step
+        api.send_data(
+            url + "/dependencies",
+            dict(revision=api.read(url)["revision"], prerequisites=req),
+            "PUT",
+            status,
+        )
+
+    link(y, [x], 200)
+    saved = api.read(path)
+    link(x, [y], 409)
+    link(x, [x], 409)
+    link(y, [other], 404)
+    link(y, [x, x], 409)
+    assert api.read(path) == saved
+    link(y, [], 200)
+    change(api, "subtasks/" + x, remaining_estimate_minutes=25)
+    log = api.read(path)["logs"][0]
+    api.send_data(
+        "work-logs/" + log["id"], dict(revision=1, actual_minutes=10), "PATCH", 200
+    )
+    assert api.read(path)["known_minutes"] == 115
+
+
+def test_conflicting_edits(api: Client) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = task(api)
+    a, b = split(api, path)
+
+    def edit(title: str) -> int:
+        return int(
+            api.patch(
+                "subtasks/" + a["id"], json=dict(revision=1, title=title)
+            ).status_code
+        )
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(edit, ["Research", "Draft"])) == [200, 409]
+    assert api.read(path)["revision"] == 3

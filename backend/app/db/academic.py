@@ -120,3 +120,51 @@ work_logs = record(
     Column("worked_at", DateTime(timezone=True), nullable=False),
     CheckConstraint("actual_minutes>0"),
 )
+
+assignments.append_column(
+    Column("estimate_mode", String(8), server_default="whole", nullable=False)
+)
+assignments.append_constraint(
+    CheckConstraint("estimate_mode in ('whole','steps')", name="ck_estimate_mode")
+)
+subtasks = record(
+    "subtasks",
+    *label(),
+    *budget(),
+    Column("assignment_id", Uuid, nullable=False),
+    ForeignKeyConstraint(
+        ["user_id", "assignment_id"],
+        ["assignments.user_id", "assignments.id"],
+        ondelete="CASCADE",
+    ),
+    Column("display_order", Integer, nullable=False),
+    CheckConstraint("display_order>=0"),
+    UniqueConstraint("user_id", "assignment_id", "id"),
+    Index("ix_steps_order", "user_id", "assignment_id", "display_order", "id"),
+)
+
+
+def step_fk(name: str) -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["user_id", "assignment_id", name],
+        ["subtasks.user_id", "subtasks.assignment_id", "subtasks.id"],
+        name="fk_step_" + name,
+        ondelete="CASCADE",
+    )
+
+
+work_logs.append_column(Column("subtask_id", Uuid))
+work_logs.append_constraint(step_fk("subtask_id"))
+Index("ix_step_logs", work_logs.c.user_id, work_logs.c.subtask_id)
+edges = Table(
+    "subtask_dependencies",
+    Base.metadata,
+    Column("user_id", Uuid, primary_key=True),
+    Column("assignment_id", Uuid, primary_key=True),
+    Column("dependent_id", Uuid, primary_key=True),
+    Column("prerequisite_id", Uuid, primary_key=True),
+    step_fk("dependent_id"),
+    step_fk("prerequisite_id"),
+    CheckConstraint("dependent_id<>prerequisite_id"),
+    Index("ix_prerequisite", "user_id", "assignment_id", "prerequisite_id"),
+)

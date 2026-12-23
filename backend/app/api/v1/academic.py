@@ -6,7 +6,7 @@ from pydantic import AwareDatetime
 from starlette.convertors import StringConvertor, register_url_convertor
 
 from app.api.v1.identity import DB, Principal, guard
-from app.db.academic import assignments, courses, terms, work_logs
+from app.db.academic import assignments, courses, subtasks, terms, work_logs
 from app.repositories.academic import Records, Row, conflict, now, public
 from app.schemas.academic import (
     Assignment,
@@ -143,7 +143,20 @@ def edit(repo: Store, kind: Kind, id: UUID, data: Patch) -> Row:
     if "archived" in values and len(values) != 1:
         raise conflict("Archive separately.")
     if kind == "assignments":
-        transition(row, values, repo.rows(work_logs, assignment_id=id))
+        if row["estimate_mode"] == "steps":
+            if "remaining_estimate_minutes" in values:
+                raise conflict("Revise individual subtasks.")
+            if "completed" in values:
+                if values["completed"] == bool(row["completed_at"]):
+                    raise conflict("Already in that state.")
+                if values["completed"] and any(
+                    not s["archived_at"] and not s["completed_at"]
+                    for s in repo.rows(subtasks, assignment_id=id)
+                ):
+                    raise conflict("Finish or archive unfinished steps first.")
+                values["completed_at"] = now() if values.pop("completed") else None
+        else:
+            transition(row, values, repo.rows(work_logs, assignment_id=id))
     if "archived" in values:
         values["archived_at"] = now() if values.pop("archived") else None
     if kind == "terms":
@@ -167,6 +180,7 @@ def remove(repo: Store, kind: Kind, id: UUID, data: Removal) -> Response:
                 or row["remaining_estimate_minutes"]
             )
         )
+        or row.get("estimate_mode") == "steps"
         or row.get("completed_at")
     ):
         raise conflict("This record has history or dependents. Archive it instead.")
@@ -192,6 +206,13 @@ def record_log(repo: Store, id: UUID, data: Log, key: Key) -> Row:
         raise conflict("Restore and reopen work before logging.")
     if data.worked_at and data.worked_at > now():
         raise conflict("Only confirmed past work can be logged.")
+    if data.subtask_id:
+        step = repo.get(subtasks, data.subtask_id, True)
+        if step["assignment_id"] != id or step["completed_at"]:
+            raise conflict("Select an open subtask for this assignment.")
+        repo.update(subtasks, step, step["revision"], {}, force=True)
+    elif row["estimate_mode"] == "steps":
+        raise conflict("Select a subtask.")
     repo.update(assignments, row, data.revision, {}, force=True)
     return public(
         repo.insert(
@@ -201,6 +222,7 @@ def record_log(repo: Store, id: UUID, data: Log, key: Key) -> Row:
             dict(
                 assignment_id=id,
                 actual_minutes=data.actual_minutes,
+                subtask_id=data.subtask_id,
                 worked_at=data.worked_at or now(),
             ),
         )
@@ -218,7 +240,15 @@ def correct_log(repo: Store, id: UUID, data: Correction) -> Row:
     diff = data.actual_minutes - log["actual_minutes"]
     if diff:
         values = {}
-        if log["sequence"] <= (row["baseline_sequence"] or 0):
+        if log["subtask_id"]:
+            step = repo.get(subtasks, log["subtask_id"], True)
+            if log["sequence"] <= (step["baseline_sequence"] or 0):
+                values["baseline_actual_minutes"] = (
+                    step["baseline_actual_minutes"] + diff
+                )
+            repo.update(subtasks, step, step["revision"], values, force=True)
+            values = {}
+        elif log["sequence"] <= (row["baseline_sequence"] or 0):
             values["baseline_actual_minutes"] = row["baseline_actual_minutes"] + diff
         repo.update(assignments, row, row["revision"], values, force=True)
     return public(result)

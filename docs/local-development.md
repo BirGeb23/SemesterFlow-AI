@@ -1,4 +1,4 @@
-# Phase 2 on a Mac
+# SemesterFlow through Phase 3 on a Mac
 
 Use only disposable, invented accounts on a trusted, single-user computer. Read the [retention and deletion policy](privacy.md) first. No production Firebase project, key, login, Docker or paid service is required. Do not open the emulator to the network.
 
@@ -55,7 +55,7 @@ APP_ENV=test DB_TARGET=e2e uv run --frozen alembic upgrade head
 APP_ENV=development DB_TARGET=dev AUTH_MODE=emulator FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 uv run --frozen uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Expect revision 0001. The database names are semesterflow_dev, semesterflow_test and semesterflow_e2e respectively. Never downgrade the development database to test a migration. The migration test upgrades, downgrades and reapplies the revision on an empty temporary schema in semesterflow_test and rolls back. Inspect offline DDL with `uv run --frozen alembic upgrade head --sql` in backend. This does not execute it.
+Expect revision 0005. The database names are semesterflow_dev, semesterflow_test and semesterflow_e2e respectively. Never downgrade the development database to test a migration. The migration test upgrades, downgrades and reapplies the revision on an empty temporary schema in semesterflow_test and rolls back. Inspect offline DDL with `uv run --frozen alembic upgrade head --sql` in backend. This does not execute it.
 
 **Terminal D** starts Next.js.
 
@@ -65,13 +65,23 @@ cd frontend
 npm run dev
 ```
 
-Open [localhost](http://localhost:3000/) and check for Connected. Visit Create account with a unique invented address ending in @example.test and a disposable 12–128 character password. Decline password saving. Change the time zone to Africa/Addis_Ababa, save it, change the required break to 15 and save preferences. Reload, sign out, sign in, and check both values. Under Delete account re-enter the same credentials and type DELETE. Verify the profile is inaccessible. Delete synthetic accounts before stopping Firebase. Stop the web and API processes you started with Control-C before rebuilding. Leave unrelated listeners alone. Keep A and B running for tests.
+Open [localhost](http://localhost:3000/) and check for Connected. Visit Create account with a unique invented address ending in @example.test and a disposable 12–128 character password. Decline password saving. For a non-UTC persistence example, change the time zone to Africa/Addis_Ababa, save it, change the required break to 15 and save preferences. Reload, sign out, sign in, and check both values. Under Delete account re-enter the same credentials and type DELETE. Verify the profile is inaccessible. Delete synthetic accounts before stopping Firebase. Stop the web and API processes you started with Control-C before rebuilding. Leave unrelated listeners alone. Keep A and B running for tests.
+
+## Try Phase 3
+
+1. With the emulator enabled in Terminal C, confirm that GET /api/v1/auth/csrf responds with 200 and a cookie-free GET /api/v1/me responds with 401. A green public status alone cannot establish this. From Account open the workspace. Use only invented records.
+2. Add Spring (January to June 2027), Design and Portfolio. Set 180 minutes and a date without a clock. In the workspace confirm the time prompt. Edit the assignment, replace the deadline with an explicit date, time and IANA zone, then reload. Changing the account zone changes only its display.
+3. Log 30 minutes. Expect 150 left. Correct that entry to 20 and expect 160. Revise the remaining budget to 120. Split into Read and Write with 60 each. Confirm the balance, set Read as a prerequisite for Write and verify a reverse edge fails. Complete both and then confirm the assignment separately.
+4. Enter Sunday sleep from 23:00 to 07:00 with Ends next day selected and an effective start of January 1, 2027 in UTC. Add an unavailable interval January 4, 2027 from 06:00 to 08:00 UTC. Reload and look for the overlap. Verify focus and activation with Tab, Space and Enter.
+5. Archive and restore the assignment. Its history blocks permanent removal. Create a separate unused assignment and type DELETE to remove it. In a second private browser context create another synthetic account and check that the first account's course and assignment links reveal no data.
+6. Delete both synthetic accounts through Account, including reauthentication. Keep the emulator running through cleanup.
 
 ## Verify
 
 From another terminal with the prelude, run the full suite. Keep ports 3100 and 8100 free. Playwright starts and stops its own application processes. Use a dedicated local browser profile and avoid simultaneous dev and test accounts on localhost since cookies do not distinguish ports.
 
 ```sh
+python3 tools/audit.py
 cd backend
 uv lock --check
 uv run --frozen ruff check .
@@ -89,7 +99,7 @@ PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --reporter=list,html
 npx --no-install playwright show-report
 ```
 
-Expect 28 backend passes, 10 frontend passes and 6 Playwright passes for one run. Use `--repeat-each=2` for 12 Playwright executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
+Expect 43 backend passes, 14 frontend passes and 10 Playwright passes per run. Use the repeated command below for 20 executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
 
 ## Repeat just the Chromium and HTTP checks
 
@@ -97,11 +107,11 @@ With the prelude set, the emulator and PostgreSQL running, databases migrated an
 
 ```sh
 cd frontend
-PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --reporter=list,html
+PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --repeat-each=2 --retries=0 --reporter=list,html
 npx --no-install playwright show-report
 ```
 
-Confirm a fresh timestamp and six passes without skips or retries. In particular, require the mobile account test to sign out, sign back in, restore preferences and delete the account. A previous report stopped at a nonunique text locator. The corrected test selects the exact Sign out button. Do not publish raw test artifacts.
+Confirm a fresh timestamp and twenty passes without skips or retries. In particular, require the mobile account test to sign out, sign back in, restore preferences and delete the account. A previous report stopped at a nonunique text locator. The corrected test selects the exact Sign out button. Do not publish raw test artifacts.
 
 ## Troubleshooting
 

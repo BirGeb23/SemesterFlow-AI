@@ -138,6 +138,9 @@ export default function AccountPage() {
           >
             Sign out
           </button>
+          <a href="/workspace" className="block my-4">
+            Open academic workspace →
+          </a>
           <section>
             <h2>Time zone</h2>
             <form method="post" name="timezone" onSubmit={submit}>

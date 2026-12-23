@@ -1,0 +1,99 @@
+name: Quality
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.11.8'
+          enable-cache: false
+      - name: Audit frontend and isolated tooling lockfiles
+        run: python tools/audit.py
+      - name: Python quality and provider-independent tests
+        working-directory: backend
+        run: |
+          uv sync --locked
+          uv run --frozen ruff check .
+          uv run --frozen ruff format --check .
+          uv run --frozen mypy app tests
+          uv run --frozen pytest -q --tb=no tests/test_config.py tests/test_health.py tests/test_sessions.py tests/test_workload.py
+      - name: Web quality and production build
+        working-directory: frontend
+        run: |
+          npm ci --no-audit
+          npm run lint
+          npm run format:check
+          npm run typecheck
+          npm test
+          npm run build
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: '0.11.8'
+          enable-cache: false
+      - name: Isolated PostgreSQL 17 and repository checks
+        env:
+          APP_ENV: test
+          DB_TARGET: test
+          AUTH_MODE: disabled
+        run: |
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          if [[ ! -x /usr/lib/postgresql/17/bin/postgres ]]; then
+            # Only distribution packages, never repository scripts, run as root.
+            curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o "$RUNNER_TEMP/pgdg.asc"
+            test "$(gpg --show-keys --with-colons "$RUNNER_TEMP/pgdg.asc" | awk -F: '/^fpr:/{print $10;exit}')" = B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+            sudo install -m 644 "$RUNNER_TEMP/pgdg.asc" /etc/apt/keyrings/pgdg.asc
+            echo 'deb [signed-by=/etc/apt/keyrings/pgdg.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/pgdg.list
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends postgresql-17
+          fi
+          postgres -V
+          mkdir -p .tools
+          export PGHOST="$PWD/.tools/pgdata" PGPORT=55432
+          sh tools/postgres.sh start > "$RUNNER_TEMP/postgres.log" 2>&1 &
+          server=$!
+          trap 'kill -INT "$server" 2>/dev/null || true; wait "$server" || true' EXIT
+          for attempt in {1..30}; do
+            kill -0 "$server" || { tail -5 "$RUNNER_TEMP/postgres.log"; exit 1; }
+            pg_isready -q -d postgres && break
+            sleep 1
+          done
+          pg_isready -q -d postgres
+          sh tools/postgres.sh create
+          cd backend
+          uv sync --locked
+          uv run --frozen alembic upgrade head
+          uv run --frozen alembic check
+          uv run --frozen pytest -q --tb=no tests/test_migration.py tests/test_academic.py

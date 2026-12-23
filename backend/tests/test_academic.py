@@ -1,0 +1,491 @@
+from collections.abc import Iterator
+from typing import Any
+from uuid import uuid4
+
+import pytest
+from fastapi import FastAPI, Request
+from fastapi.testclient import TestClient
+from sqlalchemy import delete
+from sqlalchemy.orm import Session
+
+from app.api.v1.academic import router
+from app.api.v1.availability import router as availability_router
+from app.api.v1.identity import DB, current
+from app.api.v1.steps import router as step_router
+from app.core.config import Settings
+from app.db.connection import connect
+from app.db.models import AuthSession, User
+
+Row = dict[str, Any]
+origin = "http://localhost:3000"
+
+
+class Client(TestClient):
+    def send_data(
+        self,
+        path: str,
+        data: Row,
+        method: str = "POST",
+        status: int = 201,
+        key: str | None = None,
+        other: bool = False,
+    ) -> Any:
+        response = self.request(
+            method,
+            path,
+            json=data,
+            headers={"Idempotency-Key": key or str(uuid4()), "actor": str(int(other))},
+        )
+        assert response.status_code == status
+        return response.json() if status != 204 else None
+
+    def read(self, path: str, other: bool = False, status: int = 200) -> Any:
+        response = self.get(path, headers={"actor": str(int(other))})
+        assert response.status_code == status
+        return response.json()
+
+
+@pytest.fixture
+def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[Client]:
+    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv("DB_TARGET", "test")
+    monkeypatch.setenv("AUTH_MODE", "disabled")
+    engine = connect(Settings())
+    app = FastAPI()
+    app.state.engine = engine
+    app.state.origins = [origin]
+    app.include_router(router)
+    app.include_router(step_router)
+    app.include_router(availability_router)
+    ids = [uuid4(), uuid4()]
+
+    def principal(request: Request, db: DB) -> tuple[User, AuthSession]:
+        owner = db.get_one(
+            User, ids[int(request.headers.get("actor", "0"))], with_for_update=True
+        )
+        return owner, AuthSession()
+
+    app.dependency_overrides[current] = principal
+
+    @app.get("/api/v1/revision")
+    def revision(db: DB) -> int:
+        return db.get_one(User, ids[0]).planning_revision
+
+    with Session(engine) as db:
+        assert (
+            db.connection().exec_driver_sql("select current_database()").scalar_one()
+            == "semesterflow_test"
+        )
+        db.add_all(User(id=i, firebase_uid=uuid4().hex) for i in ids)
+        db.commit()
+    try:
+        token = "s" * 43
+        with Client(
+            app,
+            base_url="http://testserver/api/v1/",
+            headers={
+                "origin": origin,
+                "X-CSRF-Token": token,
+                "cookie": "sf_csrf=" + token,
+            },
+        ) as client:
+            yield client
+    finally:
+        with engine.begin() as conn:
+            conn.execute(delete(User).where(User.id.in_(ids)))
+        engine.dispose()
+
+
+term = dict(title="Spring", starts_on="2027-01-01", ends_on="2027-05-01")
+
+
+def task(api: Client, minutes: int | None = 180) -> str:
+    t = api.send_data("terms", term)
+    c = api.send_data("courses", dict(term_id=t["id"], title="Art"))
+    a = api.send_data(
+        "assignments",
+        dict(course_id=c["id"], title="Portfolio", initial_estimate_minutes=minutes),
+    )
+    return "assignments/" + str(a["id"])
+
+
+def test_terms(api: Client) -> None:
+    key = str(uuid4())
+    t = api.send_data("terms", term, key=key)
+    assert api.send_data("terms", term, key=key) == t
+    assert api.read("revision") == 1
+    api.send_data("terms", dict(term, title="Other"), status=409, key=key)
+    assert api.send_data("terms", term, key=key, other=True)["id"] != t["id"]
+    api.send_data("terms", dict(term, user_id=str(uuid4())), status=422)
+    api.send_data("terms", dict(term, ends_on="2025-01-01"), status=422)
+    for row in (t, api.send_data("terms", term)):
+        course = dict(title="Computing", code="CS", term_id=row["id"])
+        api.send_data("courses", course, status=404, other=True)
+        api.read("courses?term_id=" + row["id"], True, 404)
+        c = api.send_data("courses", course)
+        assert c["code"] == "CS" and "user_id" not in c
+        path = "courses/" + c["id"]
+        api.read(path, True, 404)
+        api.send_data(path, dict(revision=1, title="Edited"), "PATCH", 200)
+        api.send_data(path, dict(revision=1, title="Old"), "PATCH", 409)
+        api.send_data(
+            "terms/" + row["id"], dict(revision=1, confirmation="DELETE"), "DELETE", 409
+        )
+        api.send_data(path, dict(revision=2, archived=True), "PATCH", 200)
+        api.send_data("assignments", dict(course_id=c["id"], title="Test"), status=409)
+        api.send_data(path, dict(revision=3, archived=False), "PATCH", 200)
+        assert api.read(path)["title"] == "Edited"
+        api.send_data(path, dict(revision=4, confirmation="DELETE"), "DELETE", 204)
+        api.read(path, status=404)
+    assert (
+        api.post(
+            "terms", json=term, headers={"origin": "https://invalid.example"}
+        ).status_code
+        == 403
+    )
+    assert (
+        api.post("terms", json=term, headers={"X-CSRF-Token": "bad"}).status_code == 403
+    )
+
+
+def test_deadlines(api: Client) -> None:
+    path = task(api)
+    assert api.read(path)["priority"] == "normal"
+    due = dict(day="2027-11-07", clock="01:30", zone="America/New_York")
+    for invalid in (
+        due,
+        dict(due, zone="Invalid"),
+        dict(due, day="2027-03-14", clock="02:30"),
+    ):
+        api.send_data(path, dict(deadline=invalid, revision=1), "PATCH", 422)
+    for rev, value in enumerate(
+        (dict(day=due["day"]), dict(due, fold=0), dict(due, fold=1)), 1
+    ):
+        row = api.send_data(path, dict(deadline=value, revision=rev), "PATCH", 200)
+        if rev == 1:
+            assert row["due_at"] is None and row["pending_due_date"] == due["day"]
+        else:
+            assert f"T0{rev + 3}:30" in row["due_at"]
+    assert api.read("assignments?state=open&due_from=2027-11-07T06:00:00Z") == [row]
+    api.read("assignments?course_id=" + row["course_id"], True, 404)
+
+
+def test_saved_assignment(api: Client) -> None:
+    path = task(api)
+    course = api.read(path)["course_id"]
+    row = api.send_data(
+        "assignments",
+        dict(
+            course_id=course,
+            title="Demo",
+            deadline=dict(day="2028-01-01", clock="12:00", zone="UTC"),
+        ),
+    )
+    url = "assignments/" + row["id"]
+    assert api.read(url) == row
+    api.send_data(url, dict(revision=1, title="Updated"), "PATCH", 200)
+    assert api.read(url)["due_at"] == row["due_at"]
+    api.read(url, True, 404)
+    assert not api.read("assignments", True)
+
+
+def log_work(api: Client, path: str, minutes: int, **extra: Any) -> Row:
+    data = dict(revision=api.read(path)["revision"], actual_minutes=minutes, **extra)
+    return dict(api.send_data(path + "/work-logs", data))
+
+
+def change(api: Client, path: str, status: int = 200, **values: Any) -> Row:
+    return dict(
+        api.send_data(
+            path, dict(revision=api.read(path)["revision"], **values), "PATCH", status
+        )
+    )
+
+
+def test_duplicate_and_correction(api: Client) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = task(api)
+    key = str(uuid4())
+    body = dict(revision=1, actual_minutes=30)
+
+    def submit(_: int) -> Row:
+        return dict(api.send_data(path + "/work-logs", body, key=key))
+
+    with ThreadPoolExecutor(2) as workers:
+        one, two = workers.map(submit, range(2))
+    assert one == two and api.read("revision") == 4
+    assert api.read(path)["known_minutes"] == 150
+    assert api.read(path + "/work-logs") == [one]
+    url = "work-logs/" + one["id"]
+    api.send_data(url, dict(revision=1, actual_minutes=20), "PATCH", 404, other=True)
+    api.send_data(url, dict(revision=1, actual_minutes=20), "PATCH", 200)
+    assert api.read(path)["known_minutes"] == 160
+    assert submit(1)["actual_minutes"] == 20
+    api.send_data(
+        path + "/work-logs", dict(body, actual_minutes=20), status=409, key=key
+    )
+    assert api.read("revision") == 5
+    api.send_data(path, dict(revision=3, confirmation="DELETE"), "DELETE", 409)
+    for minutes in (0, -1, 0.5, True):
+        api.send_data(
+            path + "/work-logs", dict(revision=3, actual_minutes=minutes), status=422
+        )
+
+
+@pytest.mark.parametrize("minutes", [120, 150])
+def test_exhausted(api: Client, minutes: int) -> None:
+    path = task(api, 120)
+    before = log_work(api, path, minutes)
+    a = api.read(path)
+    assert not a["completed_at"] and a["unknown_count"] == 1
+    change(api, path, remaining_estimate_minutes=40)
+    after = log_work(api, path, 10, worked_at="2020-01-01T00:00:00Z")
+    for log, expected in [(before, 30), (after, 20)]:
+        api.send_data(
+            "work-logs/" + log["id"], dict(revision=1, actual_minutes=20), "PATCH", 200
+        )
+        a = api.read(path)
+        assert a["known_minutes"] == expected and a["initial_estimate_minutes"] == 120
+        assert a["baseline_actual_minutes"] == 20
+
+
+def test_completion(api: Client) -> None:
+    path = task(api, 120)
+    log = log_work(api, path, 75)
+    a = change(api, path, completed=True)
+    assert a["actual_minutes"] == 75 and a["known_minutes"] == a["unknown_count"] == 0
+    api.send_data(
+        "work-logs/" + log["id"], dict(revision=1, actual_minutes=60), "PATCH", 200
+    )
+    assert api.read(path)["completed_at"] == a["completed_at"]
+    change(api, path, 409, completed=False)
+    a = change(api, path, completed=False, remaining_estimate_minutes=35)
+    assert a["actual_minutes"] == 60 and a["known_minutes"] == 35
+    change(api, path, archived=True)
+    assert change(api, path, archived=False)["known_minutes"] == 35
+
+
+def split(api: Client, path: str) -> list[Row]:
+    return list(
+        api.send_data(
+            path + "/subtasks",
+            dict(
+                revision=api.read(path)["revision"],
+                steps=[
+                    dict(title="Read", initial_estimate_minutes=60),
+                    dict(title="Write", initial_estimate_minutes=90),
+                ],
+                confirmed=True,
+                revise_balance=True,
+            ),
+        )
+    )
+
+
+def test_split_and_history(api: Client) -> None:
+    path = task(api, 300)
+    first = log_work(api, path, 120)
+    body = dict(
+        revision=2,
+        steps=[
+            dict(title="A", initial_estimate_minutes=60),
+            dict(title="B", initial_estimate_minutes=120),
+        ],
+        confirmed=False,
+    )
+    api.send_data(path + "/subtasks", body, status=409)
+    assert api.read(path)["subtasks"] == []
+    steps = api.send_data(path + "/subtasks", dict(body, confirmed=True))
+    a = api.read(path)
+    assert (
+        a["logs"] == [first]
+        and a["actual_minutes"] == 120
+        and a["known_minutes"] == 180
+    )
+    api.send_data(
+        path + "/work-logs", dict(revision=a["revision"], actual_minutes=10), status=409
+    )
+    url = "subtasks/" + steps[0]["id"]
+    change(api, url, 409, archived=True)
+    change(api, url, archived=True, acknowledge=True)
+    assert api.read(path)["known_minutes"] == 120
+    change(api, url, archived=False)
+    assert api.read(path)["known_minutes"] == 180
+    change(api, path, 409, completed=True)
+    for step in steps:
+        change(api, "subtasks/" + step["id"], completed=True)
+    assert api.read(path)["review_required"] and not api.read(path)["completed_at"]
+    change(api, path, completed=True)
+    change(api, url, 409, completed=False, remaining_estimate_minutes=45)
+    change(api, path, completed=False)
+    change(api, url, completed=False, remaining_estimate_minutes=45)
+    assert api.read(path)["known_minutes"] == 45
+
+
+def test_graph_and_leaf(api: Client) -> None:
+    path = task(api)
+    left, right = split(api, path)
+    x, y = left["id"], right["id"]
+    other = split(api, task(api))[0]["id"]
+    key = str(uuid4())
+    data = dict(revision=2, subtask_id=x, actual_minutes=30)
+    for _ in range(2):
+        api.send_data(path + "/work-logs", data, key=key)
+        assert api.read(path)["known_minutes"] == 120
+    api.send_data(path + "/work-logs", dict(data, subtask_id=other), status=409)
+    api.read("subtasks/" + x, True, 404)
+
+    def link(step: str, req: list[str], status: int) -> None:
+        url = "subtasks/" + step
+        api.send_data(
+            url + "/dependencies",
+            dict(revision=api.read(url)["revision"], prerequisites=req),
+            "PUT",
+            status,
+        )
+
+    link(y, [x], 200)
+    saved = api.read(path)
+    link(x, [y], 409)
+    link(x, [x], 409)
+    link(y, [other], 404)
+    link(y, [x, x], 409)
+    assert api.read(path) == saved
+    link(y, [], 200)
+    change(api, "subtasks/" + x, remaining_estimate_minutes=25)
+    log = api.read(path)["logs"][0]
+    api.send_data(
+        "work-logs/" + log["id"], dict(revision=1, actual_minutes=10), "PATCH", 200
+    )
+    assert api.read(path)["known_minutes"] == 115
+
+
+def test_conflicting_edits(api: Client) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = task(api)
+    a, b = split(api, path)
+
+    def edit(title: str) -> int:
+        return int(
+            api.patch(
+                "subtasks/" + a["id"], json=dict(revision=1, title=title)
+            ).status_code
+        )
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(edit, ["Research", "Draft"])) == [200, 409]
+    assert api.read(path)["revision"] == 3
+
+
+sleep = dict(
+    weekday=6,
+    kind="sleep",
+    local_start="23:00",
+    local_end="07:00",
+    ends_next_day=True,
+    zone="UTC",
+    effective_from="2027-01-01",
+)
+event = dict(
+    kind="unavailable",
+    start=dict(day="2027-01-04", clock="06:00", zone="UTC"),
+    end=dict(day="2027-01-04", clock="08:00", zone="UTC"),
+)
+
+
+def test_week(api: Client) -> None:
+    assert api.read("availability")["warnings"]
+    rows = [
+        sleep,
+        dict(
+            sleep, weekday=0, kind="available", local_start="06:00", ends_next_day=False
+        ),
+        dict(sleep, weekday=0, kind="break", local_start="06:30", ends_next_day=False),
+    ]
+    body = dict(revision=0, rules=rows)
+    week = api.send_data("availability", body, "PUT", 200)
+    assert week == api.read("availability") and week["revision"] == 1
+    assert any("sleep" in w and "available" in w for w in week["warnings"])
+    assert any(
+        r["ends_next_day"] and r["local_end"] == "07:00:00" for r in week["rules"]
+    )
+    api.send_data("availability", body, "PUT", 409)
+    for invalid in [
+        dict(sleep, zone="invalid"),
+        dict(sleep, ends_next_day=False),
+        dict(sleep, effective_until="2026-01-01"),
+    ]:
+        api.send_data(
+            "availability", dict(revision=1, rules=[sleep, invalid]), "PUT", 422
+        )
+    assert week == api.read("availability")
+    api.send_data(
+        "availability",
+        dict(revision=0, rules=[dict(sleep, id=week["rules"][0]["id"])]),
+        "PUT",
+        404,
+        other=True,
+    )
+    item = api.send_data("commitments", event)
+    path = "commitments/" + item["id"]
+    api.read(path, True, 404)
+    assert api.read(path) == item
+    assert any("Dated unavailable" in w for w in api.read("availability")["warnings"])
+    api.send_data(path, dict(event, revision=1, kind="essential"), "PATCH", 200)
+    api.send_data(path, dict(revision=2, confirmation="DELETE"), "DELETE", 204)
+    assert not api.read("commitments")
+
+
+def test_dates(api: Client) -> None:
+    api.send_data("commitments", dict(event, end=event["start"]), status=422)
+    for day, clock in [("2027-11-07", "01:30"), ("2027-03-14", "02:30")]:
+        api.send_data(
+            "commitments",
+            dict(
+                kind="break",
+                start=dict(day=day, clock=clock, zone="America/New_York"),
+                end=dict(day=day, clock="04:30", zone="America/New_York"),
+            ),
+            status=422,
+        )
+
+
+def test_owner_and_noop(api: Client) -> None:
+    path = task(api, None)
+    assert api.read(path)["unknown_count"] == 1
+    assert change(api, path, title="Portfolio")["revision"] == 1
+    assert api.read("revision") == 3
+    api.send_data(
+        path + "/subtasks",
+        dict(revision=1, steps=[dict(title="A")], confirmed=True),
+        status=409,
+    )
+    steps = split(api, path)
+    api.send_data(
+        "subtasks/" + steps[1]["id"] + "/dependencies",
+        dict(revision=1, prerequisites=[steps[0]["id"]]),
+        "PUT",
+        404,
+        other=True,
+    )
+    assert not api.read(path)["subtasks"][1]["prerequisites"]
+    api.send_data(
+        path + "/work-logs",
+        dict(revision=2, actual_minutes=10, subtask_id=steps[0]["id"]),
+        status=404,
+        other=True,
+    )
+    assert api.read(path)["actual_minutes"] == 0
+    api.send_data(
+        path + "/work-logs",
+        dict(
+            revision=2,
+            actual_minutes=1,
+            worked_at="2099-01-01T00:00:00Z",
+            subtask_id=steps[0]["id"],
+        ),
+        status=409,
+    )
+    assert api.read("revision") == 4

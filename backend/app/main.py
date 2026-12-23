@@ -11,8 +11,11 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.api.v1.academic import router as academic_router
+from app.api.v1.availability import router as availability_router
 from app.api.v1.identity import router as identity_router
 from app.api.v1.router import router
+from app.api.v1.steps import router as step_router
 from app.core.config import Settings
 from app.db.connection import connect
 from app.integrations.firebase import Emulator, Rejected, Unavailable
@@ -63,6 +66,9 @@ def create_app() -> FastAPI:
         app.state.provider = Emulator()
         app.state.limit = LoginLimit()
         app.include_router(identity_router, prefix="/api/v1")
+        app.include_router(academic_router)
+        app.include_router(step_router)
+        app.include_router(availability_router)
 
     @app.middleware("http")
     async def privacy(

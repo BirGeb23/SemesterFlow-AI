@@ -1,6 +1,6 @@
 # SemesterFlow AI architecture
 
-**Phase 2 identity and proposed academic architecture**
+**Local identity and academic records through Phase 3** · [Implemented schema, API and tests](phase-3.md). Scheduling, AI and calendar sections describe future phases.
 
 [Overview](../README.md) · [Requirements and tests](requirements.md) · [Delivery plan](../PLANS.md)
 
@@ -65,7 +65,7 @@ Use JSON and the prefix `/api/v1`. For every mutation fetch a fresh CSRF respons
 
 Identity failures return a safe detail message. Expect 401 for denied authentication, 403 for missing mutation proof or stale confirmation, 413 for invalid body length or more than 8192 bytes, 422 for invalid input, 429 for rate limits and 503 for provider or storage unavailability. The broader error format below is planned.
 
-## Proposed relational model
+## Relational model and later proposals
 
 Use UUID primary keys, foreign keys, indexed owner and deadline lookups, nonnegative integer minutes and increasing interval endpoints. Persist instants as TIMESTAMPTZ and recurring wall times with an IANA timezone. Retain unresolved date-only input for review before it becomes a deadline. Child ownership follows its parent. Enforce matching owners across references with scoped lookups and composite constraints where applicable.
 
@@ -81,7 +81,7 @@ Use UUID primary keys, foreign keys, indexed owner and deadline lookups, nonnega
 | subtask_dependencies | Directed prerequisite pairs within one assignment. Reject cycles and self-links. |
 | availability_rules | Many per user. Local weekday, interval, effective dates, zone and kind including protected sleep. |
 | commitments | Many per user. Essential obligations, exceptional unavailability or fixed breaks with concrete intervals. No medical reason needed. |
-| work_logs | Many per assignment, optional matching subtask and source session. Actual minutes, timestamp and unique submission key. Independent of plan replacement. |
+| work_logs | Many per assignment, optional matching subtask. Source sessions are deferred. Actual minutes, timestamp and unique submission key. Independent of plan replacement. |
 | schedule_versions | Many per user. Draft, active, superseded or rejected, base revision, input reference, algorithm version and unallocated minutes by task. Unique active version per user. |
 | study_sessions | Many per version. Assignment, optional matching subtask, interval, stable logical reference, lock and attendance status. |
 | recovery_events | Link an owner and disruption interval to the previous version and proposed replacement. Record decision and changed sessions. |
@@ -169,7 +169,7 @@ No arbitrary SQL, shell, URL fetching or approval tools. Edits produce a new val
 
 Phase 1 implements public `GET /api/v1/health` as a liveness check. It returns HTTP 200 and `{"status":"ok","service":"semesterflow-api"}` without checking a database or identity provider. The frontend checks the response and offers retry on failure. CORS restricts browser reads to configured origins. It does not authenticate callers.
 
-The following conventions apply to future protected routes.
+Phase 3 uses [owner-scoped JSON endpoints](phase-3.md#api-reference), unpaginated local reads and safe detail messages. The following broader conventions, including pagination, uploads and structured errors, describe future protected routes.
 
 Use JSON under `/api/v1` with multipart PDF uploads, ISO 8601 timestamps with offsets, cursor pagination and bounded page sizes. Publish OpenAPI from FastAPI schemas. Resolve the verified server session and derive ownership from its subject. Reject missing, expired or revoked sessions and invalid mutation protections. Never accept an owner ID as authorization.
 

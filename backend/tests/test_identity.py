@@ -2,6 +2,8 @@
 
 import secrets
 from collections.abc import Mapping
+from typing import Any
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -27,13 +29,17 @@ async def mutate(
     client: httpx.AsyncClient,
     method: str,
     path: str,
-    data: Mapping[str, str | int],
+    data: Mapping[str, Any],
 ) -> httpx.Response:
     csrf = (await client.get("auth/csrf")).json()["csrf"]
     return await client.request(
         method,
         path,
-        headers={"Origin": "http://localhost:3000", "X-CSRF-Token": csrf},
+        headers={
+            "Origin": "http://localhost:3000",
+            "X-CSRF-Token": csrf,
+            "Idempotency-Key": str(uuid4()),
+        },
         json=data,
     )
 
@@ -63,7 +69,7 @@ async def test_emulator_and_api(monkeypatch: pytest.MonkeyPatch, storage: str) -
                 conn.exec_driver_sql(
                     "SELECT version_num FROM alembic_version"
                 ).scalar_one()
-                == "0001"
+                == "0005"
             )
     else:
         app.state.engine.dispose()
@@ -276,6 +282,7 @@ async def test_postgres_restart_expiry_and_recovery(
         ) as client:
             assert (await client.get("me")).json() == profile
             assert (await client.get("me/preferences")).json()["break_minutes"] == 19
+            await populate(client)
             for reason in ("idle", "absolute", "revoked"):
                 now = datetime.now(UTC)
                 with Session(app.state.engine) as db:
@@ -325,6 +332,20 @@ async def test_postgres_restart_expiry_and_recovery(
             with Session(app.state.engine) as db:
                 assert db.get_one(User, owner_id).account_status == "deletion_pending"
 
+                tables = [
+                    t
+                    for t in Base.metadata.tables.values()
+                    if t.name not in {"users", "student_preferences", "auth_sessions"}
+                ]
+                assert len(tables) == 8
+                for table in tables:
+                    assert (
+                        db.scalar(
+                            select(table.c.user_id).where(table.c.user_id == owner_id)
+                        )
+                        == owner_id
+                    )
+
                 # Fail the real test transaction after Firebase has deleted the user.
                 # No schema changes or effects on other owners.
                 def interrupt_local_delete(row: User) -> None:
@@ -338,6 +359,13 @@ async def test_postgres_restart_expiry_and_recovery(
                 assert not app.state.provider.active(uid, datetime.now(UTC).timestamp())
                 assert finish_deletion(db, app.state.provider, owner_id)
             with Session(app.state.engine) as db:
+                for table in tables:
+                    assert (
+                        db.scalar(
+                            select(table.c.user_id).where(table.c.user_id == owner_id)
+                        )
+                        is None
+                    )
                 assert db.get(User, owner_id) is None
                 assert db.get(Preferences, owner_id) is None
                 assert (
@@ -356,3 +384,61 @@ async def test_postgres_restart_expiry_and_recovery(
                 conn.execute(delete(User).where(User.firebase_uid == uid))
         app.state.engine.dispose()
         app.state.provider.close()
+
+
+async def populate(client: httpx.AsyncClient) -> None:
+    async def add(path: str, **values: Any) -> Any:
+        response = await mutate(client, "POST", path, values)
+        assert response.status_code == 201
+        return response.json()
+
+    t = await add("terms", title="Spring", starts_on="2027-01-01", ends_on="2027-04-30")
+    c = await add("courses", term_id=t["id"], title="Lab")
+    a = await add(
+        "assignments",
+        course_id=c["id"],
+        title="Report",
+        deadline=dict(day="2027-04-15", clock="12:00", zone="UTC"),
+    )
+    path = "assignments/" + a["id"]
+    steps = await add(
+        path + "/subtasks",
+        revision=1,
+        confirmed=True,
+        revise_balance=True,
+        steps=[dict(title="A"), dict(title="B")],
+    )
+    edge = "subtasks/" + steps[1]["id"] + "/dependencies"
+    assert (
+        await mutate(
+            client, "PUT", edge, dict(revision=1, prerequisites=[steps[0]["id"]])
+        )
+    ).status_code == 200
+    await add(
+        path + "/work-logs", revision=3, subtask_id=steps[0]["id"], actual_minutes=15
+    )
+    await add(
+        "commitments",
+        kind="essential",
+        start=dict(day="2027-01-01", clock="11:00", zone="UTC"),
+        end=dict(day="2027-01-01", clock="12:00", zone="UTC"),
+    )
+    rev = (await client.get("availability")).json()["revision"]
+    rule = dict(
+        weekday=1,
+        kind="sleep",
+        local_start="23:00",
+        local_end="07:00",
+        ends_next_day=True,
+        zone="UTC",
+        effective_from="2027-01-01",
+    )
+    assert (
+        await mutate(client, "PUT", "availability", dict(revision=rev, rules=[rule]))
+    ).status_code == 200
+    assert (
+        await mutate(client, "PATCH", "me", {"timezone": "Asia/Tokyo"})
+    ).status_code == 200
+    snapshot = (await client.get("workspace")).json()
+    assert snapshot["assignments"][0]["due_at"] == a["due_at"]
+    assert snapshot["me"]["break_minutes"] == 19

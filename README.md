@@ -2,11 +2,17 @@
 
 SemesterFlow AI is an intelligent academic execution and recovery agent for university students across institutions and majors. It aims to save planning time, show when coursework exceeds available hours, and help students recover when life interrupts their plans.
 
-**Status** — [Phase 0 planning](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) is complete. The Phase 1 connection check passed [verification](PLANS.md#phase-1--foundation), including two runs of each Playwright scenario. [Phase 1](https://github.com/BirGeb23/SemesterFlow-AI/pull/3) is approved, merged and complete. [Phase 2](https://github.com/BirGeb23/SemesterFlow-AI/pull/5) is merged and complete. The [temporary risk acceptance](docs/phase-2-security.md) covers only isolated local testing with synthetic accounts and data. [Phase 3](https://github.com/BirGeb23/SemesterFlow-AI/pull/6) adds manual coursework, confirmed progress and protected time. Phase 3 completion takes effect when PR #6 merges into main. See [verification and limitations](docs/phase-3.md). Scheduling and recovery remain future work.
+**Status** — [Phase 0 planning](https://github.com/BirGeb23/SemesterFlow-AI/pull/1) is complete. The Phase 1 connection check passed [verification](PLANS.md#phase-1--foundation), including two runs of each Playwright scenario. [Phase 1](https://github.com/BirGeb23/SemesterFlow-AI/pull/3) is approved, merged and complete. [Phase 2](https://github.com/BirGeb23/SemesterFlow-AI/pull/5) is merged and complete. The [temporary risk acceptance](docs/phase-2-security.md) covers only isolated local testing with synthetic accounts and data. [Phase 3](https://github.com/BirGeb23/SemesterFlow-AI/pull/6) adds manual coursework, confirmed progress and protected time. Phase 3 is merged and complete. See [verification and limitations](docs/phase-3.md). [Phase 4 scheduling](docs/phase-4.md) is complete upon merge of [PR #7](https://github.com/BirGeb23/SemesterFlow-AI/pull/7). Recovery remains future work.
 
 ## Try the academic workspace
 
 Start the full local stack below, register a synthetic account and follow **Open academic workspace** from Account. Use Courses to create a term, course and assignment. Record actual minutes, split the remaining work or confirm completion. Use Availability to protect weekly sleep and breaks and add dated exceptions. The [manual walkthrough](docs/local-development.md#try-phase-3) includes expected results.
+
+## Review a study schedule
+
+Follow the [two-window exercise](docs/local-development.md#two-unequal-windows) to verify the scheduler fits 100 minutes across unequal windows.
+
+With the full local stack running, open [Schedule](http://localhost:3000/schedule) from Workspace. Set a horizon of 1–14 dates and generate a preview. Review the agenda, unplaced work, protected time and any missing estimates. Only Activate schedule replaces the current plan. Partial plans require acknowledgment. Scheduled time alone never changes actual progress. See the [synthetic walkthrough](docs/local-development.md#try-phase-4).
 
 ## Local accounts and storage
 
@@ -50,7 +56,7 @@ Expect HTTP 200 and `{"status":"ok","service":"semesterflow-api"}`. Open [localh
 
 ### Quality checks
 
-The full suite requires the [Phase 3 services and migrations](docs/local-development.md). For a health-only run without them, select `uv run --frozen pytest tests/test_config.py tests/test_health.py` and `npm run test:e2e -- connectivity.spec.ts`. These subsets cannot establish academic or account acceptance.
+The full suite requires the [Phase 4 services and migrations](docs/local-development.md). For a health-only run without them, select `uv run --frozen pytest tests/test_config.py tests/test_health.py` and `npm run test:e2e -- connectivity.spec.ts`. These subsets cannot establish academic or account acceptance.
 
 From the repository root, with Node 24 selected and both dependency sets installed, run the following commands. Keep ports 3100 and 8100 free for Playwright. Development uses 3000 and 8000.
 

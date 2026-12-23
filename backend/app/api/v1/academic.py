@@ -184,6 +184,10 @@ def remove(repo: Store, kind: Kind, id: UUID, data: Removal) -> Response:
         or row.get("completed_at")
     ):
         raise conflict("This record has history or dependents. Archive it instead.")
+    from app.repositories.schedule import referenced
+
+    if referenced(repo, id):
+        raise conflict("Schedule history references this work. Archive it instead.")
     repo.delete(tables[kind], row, data.revision)
     return Response(status_code=204)
 

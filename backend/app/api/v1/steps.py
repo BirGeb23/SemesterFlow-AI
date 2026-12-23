@@ -130,6 +130,10 @@ def remove(repo: Store, id: UUID, data: Removal) -> Response:
         or s["remaining_estimate_minutes"]
     ):
         raise conflict("Archive steps with history or dependencies.")
+    from app.repositories.schedule import referenced
+
+    if referenced(repo, id):
+        raise conflict("Schedule history references this work. Archive it instead.")
     repo.delete(subtasks, s, data.revision)
     bump(repo, a)
     return Response(status_code=204)

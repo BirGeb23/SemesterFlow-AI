@@ -1,26 +1,33 @@
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
 import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.api.v1.academic import router
 from app.api.v1.availability import router as availability_router
 from app.api.v1.identity import DB, current
+from app.api.v1.schedule import clock as plan_clock
+from app.api.v1.schedule import router as schedule_router
 from app.api.v1.steps import router as step_router
 from app.core.config import Settings
 from app.db.connection import connect
 from app.db.models import AuthSession, User
+from app.db.schedule import versions
+from app.repositories import schedule as plans
 
 Row = dict[str, Any]
 origin = "http://localhost:3000"
 
 
 class Client(TestClient):
+    app: FastAPI
+
     def send_data(
         self,
         path: str,
@@ -57,6 +64,7 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[Client]:
     app.include_router(router)
     app.include_router(step_router)
     app.include_router(availability_router)
+    app.include_router(schedule_router)
     ids = [uuid4(), uuid4()]
 
     def principal(request: Request, db: DB) -> tuple[User, AuthSession]:
@@ -77,6 +85,10 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[Client]:
             == "semesterflow_test"
         )
         db.add_all(User(id=i, firebase_uid=uuid4().hex) for i in ids)
+        db.flush()
+        from app.db.models import Preferences
+
+        db.add_all(Preferences(user_id=i) for i in ids)
         db.commit()
     try:
         token = "s" * 43
@@ -489,3 +501,259 @@ def test_owner_and_noop(api: Client) -> None:
         status=409,
     )
     assert api.read("revision") == 4
+
+
+fixed = datetime(2027, 1, 11, 8, tzinfo=UTC)
+
+
+def schedule_setup(api: Client, minutes: int = 120) -> str:
+    api.app.dependency_overrides[plan_clock] = lambda: fixed
+    path = task(api, minutes)
+    change(api, path, deadline=dict(day="2027-01-11", clock="11:10", zone="UTC"))
+    windows = [
+        dict(
+            sleep,
+            kind="available",
+            weekday=0,
+            local_start=start,
+            local_end=end,
+            ends_next_day=False,
+        )
+        for start, end in [("09:00", "10:00"), ("10:10", "11:10")]
+    ]
+    api.send_data(
+        "availability", dict(revision=api.read("revision"), rules=windows), "PUT", 200
+    )
+    return path
+
+
+def generate_plan(api: Client) -> Row:
+    return dict(api.send_data("schedules/generate", dict(days=1)))
+
+
+def decide(
+    api: Client, p: Row, action: str = "activate", status: int = 200, **kwargs: Any
+) -> Any:
+    return api.send_data(
+        "schedules/" + p["id"] + "/" + action,
+        dict(digest=p["digest"]),
+        status=status,
+        **kwargs,
+    )
+
+
+def test_plan_flow(api: Client) -> None:
+    path = schedule_setup(api)
+    key = str(uuid4())
+    p = api.send_data("schedules/generate", dict(days=1), key=key)
+    assert api.send_data("schedules/generate", dict(days=1), key=key)["id"] == p["id"]
+    api.send_data("schedules/generate", dict(days=2), key=key, status=409)
+    assert p["result"]["state"] == "complete"
+    assert api.read("schedules/current") is None
+    api.read("schedules/" + p["id"], True, 404)
+    decide(api, p, status=404, other=True)
+    approval = str(uuid4())
+    reply = decide(api, p, key=approval)
+    assert api.read("schedules/current")["id"] == p["id"]
+    rejected = generate_plan(api)
+    decide(api, rejected, "reject")
+    assert api.read("schedules/current")["id"] == p["id"]
+    new = generate_plan(api)
+    decide(api, new)
+    assert decide(api, p, key=approval) == reply
+    assert api.read("schedules/current")["id"] == new["id"]
+    api.app.dependency_overrides[plan_clock] = lambda: fixed + timedelta(hours=4)
+    assert not api.read(path)["logs"] and api.read(path)["known_minutes"] == 120
+    assert generate_plan(api)["result"]["state"] == "blocked"
+
+
+def test_lock_and_progress(api: Client) -> None:
+    path = schedule_setup(api)
+    p = generate_plan(api)
+    decide(api, p)
+    stale = generate_plan(api)
+    lock = "study-sessions/" + p["sessions"][0]["id"]
+    api.send_data(lock, dict(revision=1, locked=True), "PATCH", 404, other=True)
+    api.send_data(lock, dict(revision=1, locked=True), "PATCH", 200)
+    decide(api, stale, status=409)
+    fresh = generate_plan(api)
+    assert fresh["sessions"][0]["locked"]
+    decide(api, fresh)
+    api.app.dependency_overrides[plan_clock] = lambda: fixed + timedelta(minutes=80)
+    log = log_work(api, path, 20)
+    draft = generate_plan(api)
+    assert draft["result"]["balances"][0]["reserved"] == 40
+    assert draft["result"]["balances"][0]["placed"] == 60
+    api.send_data(
+        "work-logs/" + log["id"], dict(revision=1, actual_minutes=25), "PATCH", 200
+    )
+    decide(api, draft, status=409)
+    change(api, path, remaining_estimate_minutes=25)
+    api.send_data("schedules/generate", {}, status=409)
+
+
+def test_partial_and_stale(api: Client) -> None:
+    path = schedule_setup(api, 180)
+    p = generate_plan(api)
+    assert p["result"]["state"] == "partial"
+    decide(api, p, status=409)
+    api.send_data(
+        "schedules/" + p["id"] + "/activate",
+        dict(digest=p["digest"], acknowledge_partial=True),
+        status=200,
+    )
+    stale = generate_plan(api)
+    change(api, path, deadline=None)
+    decide(api, stale, status=409)
+    blocked = generate_plan(api)
+    decide(api, blocked, status=409)
+    assert api.read("schedules/current")["stale"]
+    change(api, path, completed=True)
+    empty = generate_plan(api)
+    assert empty["result"]["state"] == "no work"
+    decide(api, empty, status=409)
+
+
+def test_race_and_rollback(api: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = schedule_setup(api)
+    p, q = generate_plan(api), generate_plan(api)
+
+    def approve(d: Row) -> int:
+        return int(
+            api.post(
+                "schedules/" + d["id"] + "/activate",
+                json=dict(digest=d["digest"]),
+                headers={"Idempotency-Key": str(uuid4())},
+            ).status_code
+        )
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(approve, [p, q])) == [200, 409]
+    active = api.read("schedules/current")
+    next_plan = generate_plan(api)
+    original = plans.decide
+
+    def fail(*args: Any) -> None:
+        original(*args)
+        raise RuntimeError("Injected failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(plans, "decide", fail)
+        with pytest.raises(RuntimeError):
+            decide(api, next_plan)
+    assert api.read("schedules/current") == active
+    assert not api.read(path)["logs"]
+    api.app.dependency_overrides[plan_clock] = lambda: fixed + timedelta(minutes=30)
+    decide(api, next_plan, status=409)
+
+
+def test_cleanup(api: Client) -> None:
+    schedule_setup(api)
+    first = generate_plan(api)
+    decide(api, first)
+    second = generate_plan(api)
+    decide(api, second)
+    rejected = generate_plan(api)
+    decide(api, rejected, "reject")
+    draft = generate_plan(api)
+    with Session(api.app.state.engine) as db:
+        plans.cleanup(db, fixed + timedelta(days=8))
+        for p in [first, second, rejected, draft]:
+            exists = db.scalar(select(versions.c.id).where(versions.c.id == p["id"]))
+            assert bool(exists) == (p in [first, second])
+        db.rollback()
+
+
+def test_generation_race(api: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.api.v1 import schedule
+    from app.scheduling.model import Proposal, Snapshot
+
+    path = schedule_setup(api)
+    from app.scheduling.engine import generate as original
+
+    def racing(s: Snapshot) -> Proposal:
+        result = original(s)
+        change(api, path, priority="high")
+        return result
+
+    monkeypatch.setattr(schedule, "generate", racing)
+    api.send_data("schedules/generate", dict(days=1), status=409)
+    assert api.read("schedules/current") is None
+
+
+def test_availability_and_history(api: Client) -> None:
+    path = schedule_setup(api)
+    draft = generate_plan(api)
+    api.send_data(
+        "availability", dict(revision=api.read("revision"), rules=[]), "PUT", 200
+    )
+    decide(api, draft, status=409)
+    api.send_data(path, dict(revision=2, confirmation="DELETE"), "DELETE", 409)
+    change(api, path, archived=True)
+    assert generate_plan(api)["result"]["state"] == "no work"
+    assert api.read("schedules/" + draft["id"])["stale"]
+
+
+def test_draft_digest(api: Client) -> None:
+    schedule_setup(api)
+    p = generate_plan(api)
+    decide(api, dict(p, digest="a" * 64), status=409)
+    assert api.read("schedules/current") is None
+    api.send_data("schedules/generate", dict(days=15), status=422)
+    api.send_data("schedules/generate", dict(days=1, user_id=str(uuid4())), status=422)
+
+
+def test_clock_crosses_existing_reservation(api: Client) -> None:
+    schedule_setup(api)
+    original = generate_plan(api)
+    decide(api, original)
+    api.app.dependency_overrides[plan_clock] = lambda: fixed + timedelta(minutes=55)
+    next_plan = generate_plan(api)
+    api.app.dependency_overrides[plan_clock] = lambda: fixed + timedelta(minutes=61)
+    decide(api, next_plan, status=409)
+    assert api.read("schedules/current")["id"] == original["id"]
+
+
+def test_lock_outside_requested_horizon(api: Client) -> None:
+    schedule_setup(api)
+    rule = dict(
+        sleep,
+        weekday=1,
+        kind="available",
+        local_start="09:00",
+        local_end="11:10",
+        ends_next_day=False,
+    )
+    api.send_data(
+        "availability", dict(revision=api.read("revision"), rules=[rule]), "PUT", 200
+    )
+    p = api.send_data("schedules/generate", dict(days=2))
+    assert p["result"]["state"] == "blocked"
+    # Move the deadline into the following day before placing a lock.
+    path = "assignments/" + p["tasks"][0]["assignment"]
+    change(api, path, deadline=dict(day="2027-01-12", clock="12:00", zone="UTC"))
+    p = api.send_data("schedules/generate", dict(days=2))
+    decide(api, p)
+    session = "study-sessions/" + p["sessions"][0]["id"]
+    api.send_data(session, dict(locked=True, revision=1), "PATCH", 200)
+    api.send_data("schedules/generate", dict(days=1), status=409)
+    api.send_data(session, dict(locked=False, revision=2), "PATCH", 200)
+    assert generate_plan(api)["result"]["state"] == "blocked"
+
+
+def test_history_and_retention_window(api: Client) -> None:
+    path = schedule_setup(api)
+    p = generate_plan(api)
+    decide(api, p, "reject")
+    with Session(api.app.state.engine) as db:
+        plans.cleanup(db, fixed + timedelta(days=6, hours=23))
+        assert db.scalar(select(versions.c.id).where(versions.c.id == p["id"]))
+        db.rollback()
+    current = generate_plan(api)
+    decide(api, current)
+    change(api, path, archived=True)
+    assert api.read("schedules/current")["stale"]
+    assert api.read("schedules/" + current["id"])["sessions"] == current["sessions"]
+    assert generate_plan(api)["result"]["state"] == "no work"

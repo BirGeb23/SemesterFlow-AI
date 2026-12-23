@@ -1,4 +1,4 @@
-# SemesterFlow through Phase 3 on a Mac
+# SemesterFlow through Phase 4 on a Mac
 
 Use only disposable, invented accounts on a trusted, single-user computer. Read the [retention and deletion policy](privacy.md) first. No production Firebase project, key, login, Docker or paid service is required. Do not open the emulator to the network.
 
@@ -55,7 +55,7 @@ APP_ENV=test DB_TARGET=e2e uv run --frozen alembic upgrade head
 APP_ENV=development DB_TARGET=dev AUTH_MODE=emulator FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 uv run --frozen uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Expect revision 0005. The database names are semesterflow_dev, semesterflow_test and semesterflow_e2e respectively. Never downgrade the development database to test a migration. The migration test upgrades, downgrades and reapplies the revision on an empty temporary schema in semesterflow_test and rolls back. Inspect offline DDL with `uv run --frozen alembic upgrade head --sql` in backend. This does not execute it.
+Expect revision 0006. The database names are semesterflow_dev, semesterflow_test and semesterflow_e2e respectively. Never downgrade the development database to test a migration. The migration test upgrades, downgrades and reapplies the revision on an empty temporary schema in semesterflow_test and rolls back. Inspect offline DDL with `uv run --frozen alembic upgrade head --sql` in backend. This does not execute it.
 
 **Terminal D** starts Next.js.
 
@@ -75,6 +75,30 @@ Open [localhost](http://localhost:3000/) and check for Connected. Visit Create a
 4. Enter Sunday sleep from 23:00 to 07:00 with Ends next day selected and an effective start of January 1, 2027 in UTC. Add an unavailable interval January 4, 2027 from 06:00 to 08:00 UTC. Reload and look for the overlap. Verify focus and activation with Tab, Space and Enter.
 5. Archive and restore the assignment. Its history blocks permanent removal. Create a separate unused assignment and type DELETE to remove it. In a second private browser context create another synthetic account and check that the first account's course and assignment links reveal no data.
 6. Delete both synthetic accounts through Account, including reauthentication. Keep the emulator running through cleanup.
+
+## Try Phase 4
+
+Use a separate fresh synthetic student for each exercise. For both exercises set Account → Time zone to UTC and save. Set Daily study limit to 240, Shortest session to 25, Preferred session to 50, Longest session to 90 and Required break to 10 minutes. Click Save preferences. Use normal priority, a term covering tomorrow in UTC and a two-day horizon including today. Set all weekly rules to UTC, effective tomorrow on tomorrow's weekday. Do not add other work or rules.
+
+### Two unequal windows
+
+1. Open Workspace → Courses. Add a term and a course called Design. Open Design. Add two independent assignments called Task A and Task B, with initial estimates of 60 and 40 minutes respectively. Give both the same confirmed deadline tomorrow at 11:10 UTC.
+2. Open Availability → New weekly interval. Choose available, 09:00–09:40 and click Add interval. Repeat with 09:50–10:50. Leave the ten-minute gap free of commitments.
+3. Open Schedule → Planning horizon → 2 days → Generate preview. Expect Task B at 09:00–09:40 followed by Task A at 09:50–10:50. Verify 100 minutes scheduled, zero known unplaced, zero unknown estimates and complete status.
+4. Activate, reload and confirm the same times. Verify the assignments still require 60 and 40 minutes. Delete only the disposable test student when finished.
+
+### Consolidating two fragments
+
+Use the preferences above on a fresh synthetic account. In Courses add independent tasks A (50 minutes) and B (25 minutes) due tomorrow at 11:10 UTC. In Availability add two available windows tomorrow from 09:00 to 09:25 and 09:35 to 10:25 UTC. Generate a two-day preview. Expect B first, ten minutes of rest and A second, 75 scheduled and zero outstanding. Activate and reload to verify persistence. This exercise is optional following the successful owner review.
+
+### Full and partial review
+
+1. Use the full authenticated setup above and a synthetic student. Choose UTC in Account. For an easy example, use tomorrow's UTC date and weekday, even if your local weekday is different.
+2. In Courses create a term covering tomorrow, a course called Design, and Portfolio with 120 minutes due tomorrow at 11:10 UTC. Use the preferences above.
+3. In Availability add two weekly available intervals on tomorrow's weekday, 09:00–10:00 and 10:10–11:10 UTC, effective tomorrow. Keep the intervening ten minutes free for rest.
+4. In Schedule choose two days including today and generate. Expect two 60-minute sessions, 120 scheduled, zero unplaced. Activate and reload. The assignment still has 120 minutes of remaining work.
+5. Lock the first block, regenerate and verify its time. Reject the preview and check the current schedule remains. Unlock it. Revise remaining effort to 180 and regenerate. Expect 120 placed and 60 unplaced. Review the gap before explicitly acknowledging a partial plan.
+6. With a preview open, change availability or the estimate in another tab. Return and verify that stale activation is refused. Mark Portfolio complete and regenerate to see no work due. An empty result cannot replace the active plan. Delete the synthetic account via Account after testing.
 
 ## Verify
 
@@ -99,7 +123,7 @@ PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --reporter=list,html
 npx --no-install playwright show-report
 ```
 
-Expect 43 backend passes, 14 frontend passes and 10 Playwright passes per run. Use the repeated command below for 20 executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
+Expect 82 backend passes, 17 frontend passes and 14 Playwright passes per run. Use the repeated command below for 28 executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
 
 ## Repeat just the Chromium and HTTP checks
 
@@ -111,7 +135,7 @@ PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --repeat-each=2 --retries=0 --rep
 npx --no-install playwright show-report
 ```
 
-Confirm a fresh timestamp and twenty passes without skips or retries. In particular, require the mobile account test to sign out, sign back in, restore preferences and delete the account. A previous report stopped at a nonunique text locator. The corrected test selects the exact Sign out button. Do not publish raw test artifacts.
+Allow about 90 seconds, including a deliberate 61-second pause between academic test groups to respect the authentication limiter. Confirm a fresh timestamp and twenty-eight passes without skips or retries. In particular, require the mobile account test to sign out, sign back in, restore preferences and delete the account. A previous report stopped at a nonunique text locator. The corrected test selects the exact Sign out button. Do not publish raw test artifacts.
 
 ## Troubleshooting
 

@@ -1,6 +1,6 @@
 # Local identity and storage policy
 
-Phases 2 and 3 use synthetic data exclusively. Use invented addresses at example.test and unique throwaway passwords. No real accounts, student data, analytics, cloud projects, exports of emulator state or backups. The unauthenticated emulator must stay on a trusted single-user machine, bound to loopback. Stop it after use. It keeps its own test identities in memory until deletion or shutdown. Resetting it will orphan local profiles, so use disposable development data.
+Phases 2 through 4 use synthetic data exclusively. Use invented addresses at example.test and unique throwaway passwords. No real accounts, student data, analytics, cloud projects, exports of emulator state or backups. The unauthenticated emulator must stay on a trusted single-user machine, bound to loopback. Stop it after use. It keeps its own test identities in memory until deletion or shutdown. Resetting it will orphan local profiles, so use disposable development data.
 
 ## Collection and retention
 
@@ -8,6 +8,10 @@ Phases 2 and 3 use synthetic data exclusively. Use invented addresses at example
 - PostgreSQL holds internal UUID, Firebase UID, time zone, account state, planning revision, timestamps, study preferences and session metadata. No email copy, name, university, grades, medical information or institutional identifiers. Also store owner-scoped synthetic term, course and task titles, dates, estimates, prerequisites, work durations, availability, submission keys and original payload digests. Avoid personal titles and reasons for absence. Archiving retains these records. Account erasure cascades through the entire graph. Keep profile and preferences while active. Delete synthetic test records after each test or suite, including provider records.
 - Issue an opaque HttpOnly session for up to 24 hours with a two-hour idle limit. Store only its digest. Invalidate immediately on logout, rotation, expiry or account deletion. Purge expired or revoked records within 24 hours of invalidation. Run cleanup on startup and hourly while serving, and manually after downtime. A stopped database cannot process cleanup until restart.
 - Operational output is for local troubleshooting only. Do not retain logs by default. If captured, redact sensitive data and remove within seven days. Do not persist form bodies or screenshots containing credentials. No production data until separate approval of retention, recovery, backups and provider policy.
+
+## Scheduling retention
+
+Store only owner-specific IDs, planning constraints, relevant timestamps, estimates, balances, digests and allocation details. Never include titles, email addresses, credentials or provider payloads in snapshots. Runtime session cookies remain HttpOnly. Do not retain scheduling inputs in browser storage or diagnostic artifacts. Drafts expire after at most 30 minutes. The existing local maintenance cycle purges expired drafts seven days after expiry and rejected versions seven days after rejection. Their replay keys expire with those rows. Active and superseded versions and their decision receipts remain until owner erasure. Academic deletion is restricted while a study session references the work. Archival retains history.
 
 ## Deletion
 

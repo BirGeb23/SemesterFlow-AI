@@ -10,17 +10,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <Brand />
       <main className="desk">
         <nav aria-label="Academic">
-          {["Workspace", "Courses", "Availability", "Account"].map((name) => (
-            <a
-              key={name}
-              href={"/" + name.toLowerCase()}
-              aria-current={
-                path.startsWith("/" + name.toLowerCase()) ? "page" : undefined
-              }
-            >
-              {name}
-            </a>
-          ))}
+          {["Workspace", "Schedule", "Courses", "Availability", "Account"].map(
+            (name) => (
+              <a
+                key={name}
+                href={"/" + name.toLowerCase()}
+                aria-current={
+                  path.startsWith("/" + name.toLowerCase()) ? "page" : undefined
+                }
+              >
+                {name}
+              </a>
+            ),
+          )}
         </nav>
         <Workspace>{children}</Workspace>
       </main>

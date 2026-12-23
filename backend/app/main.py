@@ -15,6 +15,7 @@ from app.api.v1.academic import router as academic_router
 from app.api.v1.availability import router as availability_router
 from app.api.v1.identity import router as identity_router
 from app.api.v1.router import router
+from app.api.v1.schedule import router as schedule_router
 from app.api.v1.steps import router as step_router
 from app.core.config import Settings
 from app.db.connection import connect
@@ -25,7 +26,11 @@ from app.services.sessions import LoginLimit, maintain
 def cleanup(app: FastAPI) -> None:
     try:
         with Session(app.state.engine) as db:
+            from app.repositories.schedule import cleanup as clean_drafts
+
             maintain(db, app.state.provider, datetime.now(UTC))
+            clean_drafts(db, datetime.now(UTC))
+            db.commit()
     except SQLAlchemyError:
         logging.warning("Local database unavailable during identity cleanup")
 
@@ -69,6 +74,7 @@ def create_app() -> FastAPI:
         app.include_router(academic_router)
         app.include_router(step_router)
         app.include_router(availability_router)
+        app.include_router(schedule_router)
 
     @app.middleware("http")
     async def privacy(

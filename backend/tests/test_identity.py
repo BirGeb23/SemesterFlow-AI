@@ -69,7 +69,7 @@ async def test_emulator_and_api(monkeypatch: pytest.MonkeyPatch, storage: str) -
                 conn.exec_driver_sql(
                     "SELECT version_num FROM alembic_version"
                 ).scalar_one()
-                == "0005"
+                == "0006"
             )
     else:
         app.state.engine.dispose()
@@ -282,6 +282,11 @@ async def test_postgres_restart_expiry_and_recovery(
         ) as client:
             assert (await client.get("me")).json() == profile
             assert (await client.get("me/preferences")).json()["break_minutes"] == 19
+            from app.api.v1.schedule import clock
+
+            app.dependency_overrides[clock] = lambda: datetime(
+                2027, 1, 11, 8, tzinfo=UTC
+            )
             await populate(client)
             for reason in ("idle", "absolute", "revoked"):
                 now = datetime.now(UTC)
@@ -337,7 +342,7 @@ async def test_postgres_restart_expiry_and_recovery(
                     for t in Base.metadata.tables.values()
                     if t.name not in {"users", "student_preferences", "auth_sessions"}
                 ]
-                assert len(tables) == 8
+                assert len(tables) == 10
                 for table in tables:
                     assert (
                         db.scalar(
@@ -406,7 +411,10 @@ async def populate(client: httpx.AsyncClient) -> None:
         revision=1,
         confirmed=True,
         revise_balance=True,
-        steps=[dict(title="A"), dict(title="B")],
+        steps=[
+            dict(title="A", initial_estimate_minutes=75),
+            dict(title="B", initial_estimate_minutes=60),
+        ],
     )
     edge = "subtasks/" + steps[1]["id"] + "/dependencies"
     assert (
@@ -434,7 +442,25 @@ async def populate(client: httpx.AsyncClient) -> None:
         effective_from="2027-01-01",
     )
     assert (
-        await mutate(client, "PUT", "availability", dict(revision=rev, rules=[rule]))
+        await mutate(
+            client,
+            "PUT",
+            "availability",
+            dict(
+                revision=rev,
+                rules=[
+                    rule,
+                    dict(
+                        rule,
+                        weekday=0,
+                        kind="available",
+                        local_start="10:00",
+                        local_end="15:00",
+                        ends_next_day=False,
+                    ),
+                ],
+            ),
+        )
     ).status_code == 200
     assert (
         await mutate(client, "PATCH", "me", {"timezone": "Asia/Tokyo"})
@@ -442,3 +468,18 @@ async def populate(client: httpx.AsyncClient) -> None:
     snapshot = (await client.get("workspace")).json()
     assert snapshot["assignments"][0]["due_at"] == a["due_at"]
     assert snapshot["me"]["break_minutes"] == 19
+
+    plan = await add("schedules/generate", days=7)
+    assert len(plan["sessions"]) >= 2
+    assert (
+        await mutate(
+            client,
+            "POST",
+            "schedules/" + plan["id"] + "/activate",
+            dict(digest=plan["digest"]),
+        )
+    ).status_code == 200
+    assert (
+        await mutate(client, "PATCH", "me/preferences", dict(break_minutes=20))
+    ).status_code == 200
+    assert (await client.get("schedules/current")).json()["stale"]

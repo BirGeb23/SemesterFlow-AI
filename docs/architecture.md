@@ -1,6 +1,6 @@
 # SemesterFlow AI architecture
 
-**Local identity and academic records through Phase 3** · [Implemented schema, API and tests](phase-3.md). Scheduling, AI and calendar sections describe future phases.
+**Local identity, academic records and Phase 4 scheduling** · [Engine, activation and data contract](phase-4.md) · [Implemented schema, API and tests](phase-3.md). Risk, recovery, AI and calendar sections describe future phases.
 
 [Overview](../README.md) · [Requirements and tests](requirements.md) · [Delivery plan](../PLANS.md)
 
@@ -20,7 +20,7 @@ Academic Recovery Mode needs a trustworthy record of completed work and an expla
 | backend/app/ai | Gemini adapter, prompts, strict output schemas, proposal validation and a small registry of permitted tools. |
 | backend/app/integrations | Provider-specific adapters. Google Calendar is deferred. No calendar permissions in the core MVP. |
 
-The scheduler accepts a snapshot and returns data. It has no access to the network, database, model or implicit current time. This lets tests reproduce a disrupted week exactly. Reusable terms, student-defined course labels, flexible assessment types and local time rules avoid assumptions about universities, disciplines, credit systems or semester length.
+The greedy-3 scheduler tries bounded adjacent session exchanges and same-task consolidation before independent validation. The scheduler accepts a snapshot and returns data. It has no access to the network, database, model or implicit current time. This lets tests reproduce a disrupted week exactly. Reusable terms, student-defined course labels, flexible assessment types and local time rules avoid assumptions about universities, disciplines, credit systems or semester length.
 
 ```mermaid
 flowchart LR
@@ -83,7 +83,7 @@ Use UUID primary keys, foreign keys, indexed owner and deadline lookups, nonnega
 | commitments | Many per user. Essential obligations, exceptional unavailability or fixed breaks with concrete intervals. No medical reason needed. |
 | work_logs | Many per assignment, optional matching subtask. Source sessions are deferred. Actual minutes, timestamp and unique submission key. Independent of plan replacement. |
 | schedule_versions | Many per user. Draft, active, superseded or rejected, base revision, input reference, algorithm version and unallocated minutes by task. Unique active version per user. |
-| study_sessions | Many per version. Assignment, optional matching subtask, interval, stable logical reference, lock and attendance status. |
+| study_sessions | Many per version. Assignment, optional matching subtask, interval, stable logical reference, lock and revision. Attendance is deferred. |
 | recovery_events | Link an owner and disruption interval to the previous version and proposed replacement. Record decision and changed sessions. |
 | syllabus_imports | Many per course. Processing state, minimal review excerpts, expiry and candidate identifiers. Avoid retaining originals. |
 | ai_proposals | Many per user. Typed candidate payload, optional import reference, base revision, expiry, decision and applied result reference. |
@@ -114,6 +114,8 @@ An assignment uses either a whole-task estimate or the sum of its approved leaf 
 Archive records with history by default. Reject destructive deletion while dependent work or plans exist. Archival preserves logs, removes future demand and flags affected sessions for review. Account erasure follows the separately approved privacy policy. Define retention, export and deletion rules before using real student data.
 
 ## Deterministic planning and risk
+
+Phase 4 implements steps 1–5 below. See [the scheduling reference](phase-4.md) for actual ordering, limits, endpoints and lock semantics. The validator rebuilds minute occupancy from the snapshot. It uses no scheduler free-slot or ranking code. Steps 6 and 7 remain Phase 5 design.
 
 1. Freeze the authenticated student's planning revision, clock, horizon, timezone, confirmed workload, progress, deadlines, dependencies and constraints. Include all relevant courses across terms.
 2. Expand local intervals, including overnight sleep. Resolve daylight-saving gaps or ambiguous times explicitly. Merge overlapping availability and subtract the union of blocked intervals. Use half-open intervals so adjacent endpoints do not overlap. Stop for correction if protected constraints conflict with a lock.

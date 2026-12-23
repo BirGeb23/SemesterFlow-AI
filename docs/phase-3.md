@@ -1,6 +1,6 @@
 # Phase 3 · Academic records and availability
 
-[PR #6](https://github.com/BirGeb23/SemesterFlow-AI/pull/6) awaits owner review. This record covers synthetic local development only. The [Mac instructions](local-development.md) include setup, verification and a [hands-on exercise](local-development.md#try-phase-3). Scheduling, recommendations, AI and deployment remain outside this phase.
+[PR #6](https://github.com/BirGeb23/SemesterFlow-AI/pull/6) records Phase 3 completion upon merge into main following owner approval and verification. This record covers synthetic local development only. The [Mac instructions](local-development.md) include setup, verification and a [hands-on exercise](local-development.md#try-phase-3). Scheduling, recommendations, AI and deployment remain outside this phase.
 
 ## How a save works
 
@@ -77,7 +77,17 @@ The local baseline was clean at 1b2ba7158edf38b70caccd1e8bb8f149a152bcf1 after [
 
 ## Browser evidence
 
-The sandbox allowed four HTTP executions and denied 16 Chromium launches at Mach port registration. The first permitted Mac run had 14 passes and six ambiguous summary selectors. Exact known and unknown counts distinguish the summary from the split preview. The corrected Mac HTML report dated December 22, 2026 at 19:40:57 showed 20 passes in 16.63 seconds, one result per execution, no failures, retries, flaky cases or skips. Raw artifacts stay local.
+The sandbox allowed four HTTP executions and denied 16 Chromium launches at Mach port registration. The first permitted Mac run had 14 passes and six ambiguous summary selectors. Exact known and unknown counts distinguish the summary from the split preview. The corrected Mac HTML report dated December 22, 2026 at 19:40:57 showed 20 passes in 16.63 seconds, one result per execution, no failures, retries, flaky cases or skips. A later invocation looked for Chromium in the default cache and failed before 16 browser launches. The final refresh used the project installation from a permitted Mac Terminal with PostgreSQL and the loopback Auth emulator running. From the checkout root, run the following commands.
+
+```sh
+export PATH="$PWD/.tools/node/bin:$PATH" PLAYWRIGHT_BROWSERS_PATH="$PWD/.tools/browsers" UV_CACHE_DIR="$PWD/.tools/uv-cache"
+cd frontend
+PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --repeat-each=2 --retries=0 --reporter=list,html
+```
+
+The refreshed report on December 22 at 22:49 local time recorded **20/20 passes in 18.23 seconds**. Each scenario below had exactly two executions with one attempt each, zero skips and zero flaky outcomes. The report contained no attachments. Credential and non-fixture email scans returned no matches. Raw artifacts stay local.
+
+Final checks on the application at f61f117 repeated all 43 backend tests, 14 frontend tests, lint, formatting, type checks and the schema drift check. The locked audits again showed zero frontend findings and seven moderate local-tool entries from the same three advisories. No compatible in-range fix was available. The existing temporary conditions remain in force.
 
 | Local scenario | Passed |
 | --- | --- |

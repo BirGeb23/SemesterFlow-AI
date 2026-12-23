@@ -66,7 +66,7 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 ## Phase 3 — Academic records and availability
 
-**Depends on** Phase 2. [Implementation and local verification](docs/phase-3.md) are in [PR #6](https://github.com/BirGeb23/SemesterFlow-AI/pull/6). Formal approval and merge remain separate. Hosted checks cover Stages A and B only.
+**Depends on** Phase 2. **Phase 3 complete** — Effective upon merge of [PR #6](https://github.com/BirGeb23/SemesterFlow-AI/pull/6) into main after the owner’s conditional approval and [final verification](docs/phase-3.md). Phase 4 implementation requires separate approval. Hosted checks cover Stages A and B only.
 
 - [x] Implement terms, courses, assignments, editable estimates, subtasks, work logs, availability and protected time.
 - [x] Run API persistence tests, Vitest form checks and Playwright manual entry through partial completion (FR-COURSE-01, FR-WORK-01, FR-WORK-02, FR-WORK-03, FR-WORK-04, FR-WORK-05, FR-TIME-01).

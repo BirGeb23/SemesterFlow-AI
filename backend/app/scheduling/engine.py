@@ -138,7 +138,49 @@ def allocate(s: Snapshot) -> Proposal:
             previous = next_end
         return result
 
-    candidates = repairs = 0
+    candidates = repairs = pair_checks = 0
+
+    def exchange() -> bool:
+        """Exchange adjacent sessions only for a strict per-task improvement."""
+        nonlocal candidates, repairs, pair_checks
+        for i, (a, b) in enumerate(zip(sessions, sessions[1:], strict=False)):
+            if pair_checks >= 128:
+                break
+            if a.fixed or b.fixed or a.task == b.task or not left[a.task]:
+                continue
+            pair_checks += 1
+            candidates += 1
+            d = day(a.start)
+            short, old = b.end - b.start, a.end - a.start
+            # Moving B entirely inside A's original slot preserves its deadline,
+            # adjacent rest and successor order. Its prerequisites must still fit.
+            if day(b.start) != d or short > old or release(tasks[b.task]) > a.start:
+                continue
+            # A is unfinished so it has no scheduled unlocked successors.
+            # cutoff includes the earliest fixed successor, if present.
+            window = next(w for w in free if w.start <= b.start and b.end <= w.end)
+            stop = min(window.end, cutoff(tasks[a.task]))
+            if i + 2 < len(sessions):
+                _, latest_end = trim(
+                    b.start, sessions[i + 2].start, s.rest, busy, False, True
+                )
+                stop = min(stop, latest_end)
+            gain = min(
+                left[a.task], s.maximum - old, s.cap - used[d], stop - b.start - old
+            )
+            if gain <= 0:
+                continue
+            sessions[i] = Session(a.start, a.start + short, b.task)
+            sessions[i + 1] = Session(b.start, b.start + old + gain, a.task)
+            for key in (a.task, b.task):
+                ends[key] = max(r.end for r in sessions if r.task == key)
+            left[a.task] -= gain
+            placed[a.task] += gain
+            used[d] += gain
+            repairs += 1
+            return True
+        return False
+
     # Extending a prerequisite may release another task. Iterate to a fixed point.
     while True:
         previous_total = sum(placed.values())
@@ -218,7 +260,7 @@ def allocate(s: Snapshot) -> Proposal:
             left[r.task] -= early + extra
             placed[r.task] += early + extra
             used[day(r.start)] += early + extra
-        if sum(placed.values()) == previous_total:
+        if sum(placed.values()) == previous_total and not exchange():
             break
     balances = []
     for k, t in sorted(tasks.items()):

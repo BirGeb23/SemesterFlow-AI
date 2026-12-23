@@ -10,6 +10,23 @@ type Block = {
   locked: boolean;
   revision: number;
 };
+const explanations: Record<string, string> = {
+  "not placed":
+    "This schedule could not place all the work. Review the available windows and daily limit.",
+  "below minimum":
+    "The remaining minutes are shorter than your shortest session.",
+  "no availability":
+    "No usable study windows remain in this date range. Check availability and protected time.",
+  "unknown estimate": "Add or revise the estimate to schedule this work.",
+  "missing deadline": "Add a deadline.",
+  "confirm time": "Confirm the deadline time.",
+  "beyond horizon":
+    "The deadline is beyond these dates. Try a longer planning horizon.",
+  "passed deadline": "The deadline has passed.",
+  "unresolved prerequisite": "Review unfinished prerequisites.",
+  "confirm completion": "Confirm whether this assignment is complete.",
+};
+
 type Balance = {
   task: string;
   reserved: number;
@@ -147,7 +164,11 @@ export function Agenda({
                       ? "Unknown effort"
                       : b.outstanding + " min unplaced"}
                   </strong>
-                  <p>{b.reasons.join(" · ")}</p>
+                  <p>
+                    {b.reasons
+                      .map((reason) => explanations[reason] ?? reason)
+                      .join(" ")}
+                  </p>
                 </div>
               </div>
             ))}

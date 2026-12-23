@@ -253,3 +253,88 @@ def test_synthetic_day() -> None:
         Session(X + 70, X + 130, "b"),
         Session(X + 250, X + 300, "c"),
     )
+
+
+def pair(short: int = 40, long: int = 60) -> Snapshot:
+    return replace(
+        base,
+        tasks=(replace(a, minutes=long), Task("b", "b", short, X + 130)),
+        intervals=(Span(X, X + short), Span(X + short + 10, X + short + 10 + long)),
+    )
+
+
+def test_exchange_regression() -> None:
+    s = pair()
+    p = generate(s)
+    assert p.sessions == (Session(X, X + 40, "b"), Session(X + 50, X + 110, "a"))
+    assert sum(b.placed for b in p.balances) == 100
+    assert all(b.outstanding == 0 for b in p.balances)
+    validate(s, p)
+    assert (
+        p
+        == generate(s)
+        == generate(replace(s, tasks=s.tasks[::-1], intervals=s.intervals[::-1]))
+    )
+
+
+def test_enumerate_unequal_windows() -> None:
+    # Independently enumerate both whole-task orders against the two windows.
+    for u, delta in product(range(25, 51, 5), range(5, 25, 5)):
+        v = u + delta
+        feasible = [(x, y) for x, y in ((u, v), (v, u)) if x <= u and y <= v]
+        assert feasible == [(u, v)]
+        s = pair(u, v)
+        p = generate(s)
+        assert p.state == "complete"
+        assert [r.task for r in p.sessions] == ["b", "a"]
+        assert sum(b.placed for b in p.balances) == u + v
+
+
+def test_exchange_deadline_and_priority() -> None:
+    s = pair()
+    early = replace(s.tasks[0], due=X + 40, priority=0)
+    limited = replace(s, tasks=(early, s.tasks[1]))
+    p = generate(limited)
+    assert p.sessions[0] == Session(X, X + 40, "a")
+    assert p.balances[0].placed == 40
+    with pytest.raises(Review):
+        validate(limited, generate(s))
+
+
+def test_exchange_prerequisite_and_lock() -> None:
+    s = pair()
+    order = replace(
+        s, tasks=(s.tasks[0], replace(s.tasks[1], assignment="a", requires=("a",)))
+    )
+    assert generate(order).sessions[0].task == "a"
+    with pytest.raises(Review):
+        validate(order, generate(s))
+    for lock in (Session(X, X + 40, "a", True), Session(X + 50, X + 90, "b", True)):
+        locked = replace(s, reservations=(lock,))
+        assert lock in generate(locked).sessions
+        with pytest.raises(Review):
+            validate(locked, generate(s))
+
+
+def test_exchange_cap_and_rest() -> None:
+    s = pair()
+    for cap in (80, 90):
+        bounded = replace(s, cap=cap, maximum=60)
+        p = generate(bounded)
+        assert sum(b.placed for b in p.balances) == cap
+        assert p.balances[1].placed == 40
+        with pytest.raises(Review):
+            validate(bounded, generate(s))
+    longer = replace(s, rest=15)
+    validate(longer, generate(longer))
+    with pytest.raises(Review):
+        validate(longer, generate(s))
+
+
+def test_exchange_releases_followup() -> None:
+    s = pair()
+    follow = replace(a, key="c", requires=("a",), minutes=30, due=X + 170)
+    s = replace(
+        s, tasks=(*s.tasks, follow), intervals=(*s.intervals, Span(X + 120, X + 150))
+    )
+    assert generate(s).sessions[-1] == Session(X + 120, X + 150, "c")

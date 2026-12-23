@@ -450,3 +450,42 @@ def test_dates(api: Client) -> None:
             ),
             status=422,
         )
+
+
+def test_owner_and_noop(api: Client) -> None:
+    path = task(api, None)
+    assert api.read(path)["unknown_count"] == 1
+    assert change(api, path, title="Portfolio")["revision"] == 1
+    assert api.read("revision") == 3
+    api.send_data(
+        path + "/subtasks",
+        dict(revision=1, steps=[dict(title="A")], confirmed=True),
+        status=409,
+    )
+    steps = split(api, path)
+    api.send_data(
+        "subtasks/" + steps[1]["id"] + "/dependencies",
+        dict(revision=1, prerequisites=[steps[0]["id"]]),
+        "PUT",
+        404,
+        other=True,
+    )
+    assert not api.read(path)["subtasks"][1]["prerequisites"]
+    api.send_data(
+        path + "/work-logs",
+        dict(revision=2, actual_minutes=10, subtask_id=steps[0]["id"]),
+        status=404,
+        other=True,
+    )
+    assert api.read(path)["actual_minutes"] == 0
+    api.send_data(
+        path + "/work-logs",
+        dict(
+            revision=2,
+            actual_minutes=1,
+            worked_at="2099-01-01T00:00:00Z",
+            subtask_id=steps[0]["id"],
+        ),
+        status=409,
+    )
+    assert api.read("revision") == 4

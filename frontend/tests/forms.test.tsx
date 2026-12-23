@@ -28,3 +28,48 @@ test("retry preserves the term and original creation key", async () => {
   expect(keys[0]).toBeTruthy();
   expect(keys[0]).toEqual(keys[1]);
 });
+
+import { Workspace } from "../src/components/academic/shared";
+import { Progress } from "../src/components/academic/progress";
+import type { Assignment } from "../src/lib/academic";
+
+test("splitting keeps actual minutes visible and mismatched balances require review", async () => {
+  const a = {
+    id: "a",
+    revision: 1,
+    estimate_mode: "whole",
+    known_minutes: 180,
+    actual_minutes: 120,
+    unknown_count: 0,
+    remaining_estimate_minutes: null,
+    logs: [],
+    subtasks: [],
+  } as unknown as Assignment;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(Response.json({ me: { timezone: "UTC" } })),
+  );
+  render(
+    <Workspace>
+      <Progress a={a} writable />
+    </Workspace>,
+  );
+  fireEvent.click(await screen.findByText("Break into steps"));
+  expect(
+    screen.getByText(/Current · 120 min worked · 180 known/),
+  ).toBeDefined();
+  expect(
+    (screen.getByLabelText("Accept revised balance") as HTMLInputElement)
+      .required,
+  ).toBe(true);
+  fireEvent.change(screen.getByLabelText(/Step 1 minutes/), {
+    target: { value: "60" },
+  });
+  fireEvent.change(screen.getByLabelText(/Step 2 minutes/), {
+    target: { value: "120" },
+  });
+  expect(screen.queryByLabelText("Accept revised balance")).toBeNull();
+  expect(
+    (screen.getByLabelText(/Keep prior work/) as HTMLInputElement).required,
+  ).toBe(true);
+});

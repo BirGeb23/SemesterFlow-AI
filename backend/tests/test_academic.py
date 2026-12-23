@@ -9,6 +9,7 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.api.v1.academic import router
+from app.api.v1.availability import router as availability_router
 from app.api.v1.identity import DB, current
 from app.api.v1.steps import router as step_router
 from app.core.config import Settings
@@ -55,6 +56,7 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[Client]:
     app.state.origins = [origin]
     app.include_router(router)
     app.include_router(step_router)
+    app.include_router(availability_router)
     ids = [uuid4(), uuid4()]
 
     def principal(request: Request, db: DB) -> tuple[User, AuthSession]:
@@ -375,3 +377,76 @@ def test_conflicting_edits(api: Client) -> None:
     with ThreadPoolExecutor(2) as pool:
         assert sorted(pool.map(edit, ["Research", "Draft"])) == [200, 409]
     assert api.read(path)["revision"] == 3
+
+
+sleep = dict(
+    weekday=6,
+    kind="sleep",
+    local_start="23:00",
+    local_end="07:00",
+    ends_next_day=True,
+    zone="UTC",
+    effective_from="2027-01-01",
+)
+event = dict(
+    kind="unavailable",
+    start=dict(day="2027-01-04", clock="06:00", zone="UTC"),
+    end=dict(day="2027-01-04", clock="08:00", zone="UTC"),
+)
+
+
+def test_week(api: Client) -> None:
+    assert api.read("availability")["warnings"]
+    rows = [
+        sleep,
+        dict(
+            sleep, weekday=0, kind="available", local_start="06:00", ends_next_day=False
+        ),
+        dict(sleep, weekday=0, kind="break", local_start="06:30", ends_next_day=False),
+    ]
+    body = dict(revision=0, rules=rows)
+    week = api.send_data("availability", body, "PUT", 200)
+    assert week == api.read("availability") and week["revision"] == 1
+    assert any("sleep" in w and "available" in w for w in week["warnings"])
+    assert any(
+        r["ends_next_day"] and r["local_end"] == "07:00:00" for r in week["rules"]
+    )
+    api.send_data("availability", body, "PUT", 409)
+    for invalid in [
+        dict(sleep, zone="invalid"),
+        dict(sleep, ends_next_day=False),
+        dict(sleep, effective_until="2026-01-01"),
+    ]:
+        api.send_data(
+            "availability", dict(revision=1, rules=[sleep, invalid]), "PUT", 422
+        )
+    assert week == api.read("availability")
+    api.send_data(
+        "availability",
+        dict(revision=0, rules=[dict(sleep, id=week["rules"][0]["id"])]),
+        "PUT",
+        404,
+        other=True,
+    )
+    item = api.send_data("commitments", event)
+    path = "commitments/" + item["id"]
+    api.read(path, True, 404)
+    assert api.read(path) == item
+    assert any("Dated unavailable" in w for w in api.read("availability")["warnings"])
+    api.send_data(path, dict(event, revision=1, kind="essential"), "PATCH", 200)
+    api.send_data(path, dict(revision=2, confirmation="DELETE"), "DELETE", 204)
+    assert not api.read("commitments")
+
+
+def test_dates(api: Client) -> None:
+    api.send_data("commitments", dict(event, end=event["start"]), status=422)
+    for day, clock in [("2027-11-07", "01:30"), ("2027-03-14", "02:30")]:
+        api.send_data(
+            "commitments",
+            dict(
+                kind="break",
+                start=dict(day=day, clock=clock, zone="America/New_York"),
+                end=dict(day=day, clock="04:30", zone="America/New_York"),
+            ),
+            status=422,
+        )

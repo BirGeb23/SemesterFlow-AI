@@ -34,7 +34,14 @@ export type Assignment = Item &
     completed_at: string | null;
   };
 export type Data = {
-  me: { id: string; timezone: string };
+  me: {
+    id: string;
+    timezone: string;
+    daily_limit_minutes: number;
+    break_minutes: number;
+  };
+  availability: { revision: number; rules: Rule[]; warnings: string[] };
+  commitments: Commitment[];
   terms: Term[];
   courses: Course[];
   assignments: Assignment[];
@@ -97,3 +104,24 @@ export type Step = Item &
     display_order: number;
     prerequisites: string[];
   };
+
+export type Rule = {
+  id: string;
+  revision: number;
+  weekday: number;
+  kind: string;
+  zone: string;
+  local_start: string;
+  local_end: string;
+  ends_next_day: boolean;
+  effective_from: string;
+  effective_until: string | null;
+};
+export type Commitment = {
+  id: string;
+  revision: number;
+  kind: string;
+  zone: string;
+  starts_at: string;
+  ends_at: string;
+};

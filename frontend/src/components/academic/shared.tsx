@@ -27,10 +27,7 @@ export async function read(path: string) {
   return (await api(path)).json();
 }
 async function load(): Promise<Data> {
-  const [me, terms, courses, assignments] = await Promise.all(
-    ["me", "terms", "courses", "assignments"].map(read),
-  );
-  return { me, terms, courses, assignments };
+  return read("workspace");
 }
 export function Workspace({ children }: { children: ReactNode }) {
   const [data, set] = useState<Data>(),

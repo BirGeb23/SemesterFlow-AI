@@ -10,7 +10,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <Brand />
       <main className="desk">
         <nav aria-label="Academic">
-          {["Workspace", "Courses", "Account"].map((name) => (
+          {["Workspace", "Courses", "Availability", "Account"].map((name) => (
             <a
               key={name}
               href={"/" + name.toLowerCase()}

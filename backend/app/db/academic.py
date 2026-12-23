@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Column,
     Date,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     Integer,
     String,
     Table,
+    Time,
     UniqueConstraint,
     Uuid,
     func,
@@ -167,4 +169,34 @@ edges = Table(
     step_fk("prerequisite_id"),
     CheckConstraint("dependent_id<>prerequisite_id"),
     Index("ix_prerequisite", "user_id", "assignment_id", "prerequisite_id"),
+)
+
+rules = record(
+    "availability_rules",
+    Column("weekday", Integer, nullable=False),
+    Column("local_start", Time, nullable=False),
+    Column("local_end", Time, nullable=False),
+    Column("ends_next_day", Boolean, nullable=False),
+    Column("zone", String(64), nullable=False),
+    Column("effective_from", Date, nullable=False),
+    Column("effective_until", Date),
+    Column("kind", String(16), nullable=False),
+    CheckConstraint("weekday BETWEEN 0 AND 6"),
+    CheckConstraint("effective_until>=effective_from"),
+    CheckConstraint(
+        "(ends_next_day AND local_end<local_start) OR "
+        "(NOT ends_next_day AND local_end>local_start)"
+    ),
+    CheckConstraint("kind IN ('available','sleep','essential','break')"),
+    Index("ix_owner_week", "user_id", "weekday", "effective_from"),
+)
+commitments = record(
+    "commitments",
+    Column("starts_at", DateTime(timezone=True), nullable=False),
+    Column("ends_at", DateTime(timezone=True), nullable=False),
+    Column("zone", String(64), nullable=False),
+    Column("kind", String(16), nullable=False),
+    CheckConstraint("ends_at>starts_at"),
+    CheckConstraint("kind IN ('essential','break','unavailable')"),
+    Index("ix_owner_starts", "user_id", "starts_at"),
 )

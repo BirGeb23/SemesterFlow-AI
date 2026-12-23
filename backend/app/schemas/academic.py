@@ -43,7 +43,7 @@ class Course(Form):
 class Deadline(Form):
     day: date
     clock: time | None = None
-    zone: str | None = None
+    zone: str | None = Field(None, max_length=64)
     fold: Literal[0, 1] | None = None
 
     def instant(self) -> datetime:

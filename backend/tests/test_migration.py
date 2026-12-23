@@ -45,7 +45,7 @@ def test_postgres_migration(monkeypatch: pytest.MonkeyPatch) -> None:
                 conn.exec_driver_sql(
                     "SELECT version_num FROM alembic_version"
                 ).scalar_one()
-                == "0004"
+                == "0005"
             )
             conn.rollback()
             assert not inspect(conn).has_schema(schema)

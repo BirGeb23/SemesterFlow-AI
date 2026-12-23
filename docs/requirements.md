@@ -6,6 +6,12 @@
 
 SemesterFlow AI is an intelligent academic execution and recovery agent for students across universities and majors. It should reduce the time students spend coordinating coursework and help them recognize unrealistic workloads early. Academic Recovery Mode is the signature feature. Students should be able to resume work after disruption without rebuilding an entire plan or sacrificing sleep.
 
+## Phase 3 gate
+
+Use the [Phase 3 acceptance matrix](phase-3.md#acceptance-matrix) alongside the numbered scenarios below. Count open unknown tasks separately from known remaining minutes. Preserve confirmed instants when changing the display zone. Require a fresh positive budget to reopen a whole task or leaf. Require explicit acknowledgment to archive unfinished steps. Restoring the parent preserves each child's own status. Reject cross-owner references and stale writes. Duplicate or failed submissions must leave totals and planning revisions unchanged.
+
+Require fresh and seeded upgrades, rollback and reapplication on a disposable schema, interrupted account erasure across all eight tables, two passes of each of ten local journeys without retries, plus hosted quality and database checks. Hosted identity and Chromium remain out of scope. Later-phase clauses in shared requirements remain future acceptance gates.
+
 ## Phase 2 gate
 
 Apply the [verification matrix](phase-2-verification.md) and [local retention rules](privacy.md) to the profile and security requirements below. Exercise real PostgreSQL and the Firebase Authentication Emulator together. A database double alone cannot satisfy this gate.

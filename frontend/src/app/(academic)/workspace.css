@@ -167,3 +167,56 @@
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   }
 }
+.desk .risk {
+  overflow-wrap: anywhere;
+  border-left: 4px solid #7c65c9;
+}
+.risk-top,
+.risk-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.desk .risk h2 {
+  margin: 0;
+}
+.risk-top strong {
+  color: #433099;
+  background: #f1eeff;
+  padding: 0.35rem 0.8rem;
+  border-radius: 12px;
+}
+.risk-top [data-risk="critical"],
+.risk .deficit {
+  color: #902439;
+  font-weight: 700;
+}
+.risk-top [data-risk="critical"] {
+  background: #fff0f1;
+}
+.risk-top [data-risk="low"] {
+  color: #155744;
+  background: #e7f7ef;
+}
+.risk-grid {
+  margin: 0.85rem 0;
+  color: #575369;
+  font-size: 0.86rem;
+  justify-content: flex-start;
+  gap: 1rem 2rem;
+}
+.risk-grid b {
+  display: block;
+  color: #231d43;
+  font-size: 1.18rem;
+  font-variant-numeric: tabular-nums;
+}
+.risk-line {
+  padding: 0.7rem 0;
+  border-top: 1px solid #e6e2f0;
+}
+.risk small {
+  display: block;
+}

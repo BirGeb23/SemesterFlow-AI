@@ -1,4 +1,4 @@
-# SemesterFlow through Phase 4 on a Mac
+# SemesterFlow through Phase 5 on a Mac
 
 Use only disposable, invented accounts on a trusted, single-user computer. Read the [retention and deletion policy](privacy.md) first. No production Firebase project, key, login, Docker or paid service is required. Do not open the emulator to the network.
 
@@ -100,6 +100,15 @@ Use the preferences above on a fresh synthetic account. In Courses add independe
 5. Lock the first block, regenerate and verify its time. Reject the preview and check the current schedule remains. Unlock it. Revise remaining effort to 180 and regenerate. Expect 120 placed and 60 unplaced. Review the gap before explicitly acknowledging a partial plan.
 6. With a preview open, change availability or the estimate in another tab. Return and verify that stale activation is refused. Mark Portfolio complete and regenerate to see no work due. An empty result cannot replace the active plan. Delete the synthetic account via Account after testing.
 
+## Try Phase 5
+
+Use fresh synthetic accounts and UTC dates. Set Account to UTC, daily limit 480, shortest 25, preferred 50, longest 90 and break 10 minutes. Save. In Courses add a term covering tomorrow, then a course called Science. Use a two-day horizon including today on Schedule. All weekly windows below are effective tomorrow UTC on its weekday.
+
+1. Add Lab and Project, 240 minutes each, normal priority, both due tomorrow at 15:00 UTC. Add available time 09:00–15:00. Workspace should show Critical and at least 120 minutes short. Expand Deadline breakdown in Schedule. The shortfall is shared.
+2. With another account and the same preferences and availability, enter only Reading, 90 minutes due tomorrow at 10:00. Expect 30 minutes short by that deadline and no whole-period shortage. Open Reading in another tab and log 40 confirmed minutes. Return to Schedule. Expect 50 minutes due and no proven shortage. A fit still needs a validated plan.
+3. Leave an estimate blank on another assignment and omit its due time. Check Review coursework for corrections. An unknown estimate cannot erase an already proven gap. Remove the uncertainty by filling the missing information before testing a fit.
+4. To see Low, use a fresh account with only a 60-minute assignment due tomorrow at 15:00 and the same availability. Generate and activate a complete two-day schedule. Keep that horizon selected. Verify the checked fit, then change a record to invalidate it. Reauthenticate and delete disposable accounts after review.
+
 ## Verify
 
 From another terminal with the prelude, run the full suite. Keep ports 3100 and 8100 free. Playwright starts and stops its own application processes. Use a dedicated local browser profile and avoid simultaneous dev and test accounts on localhost since cookies do not distinguish ports.
@@ -123,7 +132,7 @@ PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --reporter=list,html
 npx --no-install playwright show-report
 ```
 
-Expect 82 backend passes, 17 frontend passes and 14 Playwright passes per run. Use the repeated command below for 28 executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
+Expect 105 backend passes, 25 frontend passes and 18 Playwright passes per run. Use the repeated command below for 36 executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
 
 ## Repeat just the Chromium and HTTP checks
 
@@ -135,7 +144,7 @@ PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --repeat-each=2 --retries=0 --rep
 npx --no-install playwright show-report
 ```
 
-Allow about 90 seconds, including a deliberate 61-second pause between academic test groups to respect the authentication limiter. Confirm a fresh timestamp and twenty-eight passes without skips or retries. In particular, require the mobile account test to sign out, sign back in, restore preferences and delete the account. A previous report stopped at a nonunique text locator. The corrected test selects the exact Sign out button. Do not publish raw test artifacts.
+Allow about four minutes, including three 61-second pauses between authentication-heavy groups to respect the authentication limiter. Confirm a fresh timestamp and thirty-six passes without skips or retries. In particular, require the mobile account test to sign out, sign back in, restore preferences and delete the account. A previous report stopped at a nonunique text locator. The corrected test selects the exact Sign out button. Do not publish raw test artifacts.
 
 ## Troubleshooting
 

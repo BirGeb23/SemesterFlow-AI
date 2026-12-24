@@ -85,10 +85,10 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 ## Phase 5 — Workload and deadline risk
 
-**Depends on** Phase 4. Calibrate risk thresholds with representative cross-major fixtures and document boundary examples.
+**Depends on** Phase 4. [Phase 5 implementation and evidence](docs/phase-5.md) await owner review and merge approval. Calibrate risk thresholds with representative cross-major fixtures and document boundary examples.
 
-- [ ] Calculate shared capacity, slack, overdue work and shortfall evidence. Display reasons and refresh risks after changes.
-- [ ] Compare synthetic cases with independently known outcomes and test each threshold in the API and UI (FR-RISK-01, FR-RISK-02).
+- [x] Calculate shared capacity, slack, overdue work and shortfall evidence. Display reasons and refresh risks after changes.
+- [x] Compare synthetic cases with independently known outcomes and test each threshold in the API and UI (FR-RISK-01, FR-RISK-02).
 
 **Pass** — Detect every labeled cumulative deficit in the fixed regression set, including the two-hour shared deficit. Make zero false impossibility claims on known feasible fixtures.
 

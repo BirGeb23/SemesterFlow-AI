@@ -1,6 +1,6 @@
 # SemesterFlow AI architecture
 
-**Local identity, academic records and Phase 4 scheduling** · [Engine, activation and data contract](phase-4.md) · [Implemented schema, API and tests](phase-3.md). Risk, recovery, AI and calendar sections describe future phases.
+**Local identity, academic records, scheduling and workload analysis** · [Engine, activation and data contract](phase-4.md) · [Implemented schema, API and tests](phase-3.md). Recovery, AI and calendar sections describe future phases.
 
 [Overview](../README.md) · [Requirements and tests](requirements.md) · [Delivery plan](../PLANS.md)
 
@@ -115,7 +115,7 @@ Archive records with history by default. Reject destructive deletion while depen
 
 ## Deterministic planning and risk
 
-Phase 4 implements steps 1–5 below. See [the scheduling reference](phase-4.md) for actual ordering, limits, endpoints and lock semantics. The validator rebuilds minute occupancy from the snapshot. It uses no scheduler free-slot or ranking code. Steps 6 and 7 remain Phase 5 design.
+Phase 4 implements steps 1–5 below. See [the scheduling reference](phase-4.md) for actual ordering, limits, endpoints and lock semantics. The validator rebuilds minute occupancy from the snapshot. It uses no scheduler free-slot or ranking code. Steps 6 and 7 use [Phase 5 evidence and thresholds](phase-5.md). The read-only analyzer consumes saved inputs and independently checks any active plan.
 
 1. Freeze the authenticated student's planning revision, clock, horizon, timezone, confirmed workload, progress, deadlines, dependencies and constraints. Include all relevant courses across terms.
 2. Expand local intervals, including overnight sleep. Resolve daylight-saving gaps or ambiguous times explicitly. Merge overlapping availability and subtract the union of blocked intervals. Use half-open intervals so adjacent endpoints do not overlap. Stop for correction if protected constraints conflict with a lock.
@@ -124,7 +124,7 @@ Phase 4 implements steps 1–5 below. See [the scheduling reference](phase-4.md)
 5. Independently validate the draft. Account for every pending minute as reserved, newly scheduled or unallocated. Report overdue and unknown effort separately. Never count late work as on time.
    A complete plan requires all in-scope work to be known and placed on time, with all constraints satisfied. An empty plan is valid as “no work due” only when nothing remains. If nothing fits, show a blocked result. If some work fits, label the draft partial and disclose every gap before approval. Never activate an empty draft over pending work. Reject an incomplete draft if a remaining eligible block can be inserted directly without violating any constraint. A short planning horizon cannot prove a shortage beyond its end. Test placement quality separately on independently solved fixtures.
 6. For each deadline cutoff, compare cumulative demand due by then with a safe upper bound on eligible shared capacity. Count each interval once and account consistently for reservations. A positive excess proves at least that much shortfall. A greedy placement failure alone means unresolved placement. It does not establish impossibility.
-7. Return sessions, unscheduled minutes, assumptions and risk evidence. Critical means overdue unfinished work or proven shortage. High includes unresolved placement or very little slack. Moderate means limited buffer. Low requires sufficient buffer and a validated fit. Show missing inputs explicitly. Numeric buffer thresholds require calibration in Phase 5.
+7. Return sessions, unscheduled minutes, assumptions and risk evidence. Critical means overdue unfinished work or proven shortage. High requires very little slack. A heuristic gap alone cannot establish urgency. Moderate means limited buffer. Low requires sufficient buffer and a validated fit. Show missing inputs explicitly. Use the shortest and preferred session lengths as provisional margin cutoffs.
 
 For example, two four-hour assignments sharing six eligible hours before the same deadline have a combined shortfall of at least two hours. Each assignment viewed alone could appear safe.
 

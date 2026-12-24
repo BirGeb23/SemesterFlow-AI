@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.v1.academic import router
 from app.api.v1.availability import router as availability_router
 from app.api.v1.identity import DB, current
+from app.api.v1.risks import router as risk_router
 from app.api.v1.schedule import clock as plan_clock
 from app.api.v1.schedule import router as schedule_router
 from app.api.v1.steps import router as step_router
@@ -65,6 +66,7 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[Client]:
     app.include_router(step_router)
     app.include_router(availability_router)
     app.include_router(schedule_router)
+    app.include_router(risk_router)
     ids = [uuid4(), uuid4()]
 
     def principal(request: Request, db: DB) -> tuple[User, AuthSession]:
@@ -757,3 +759,45 @@ def test_history_and_retention_window(api: Client) -> None:
     assert api.read("schedules/current")["stale"]
     assert api.read("schedules/" + current["id"])["sessions"] == current["sessions"]
     assert generate_plan(api)["result"]["state"] == "no work"
+
+
+def test_risk_ownership_read_only(api: Client) -> None:
+    path = schedule_setup(api, 60)
+    assert api.read("risks")["days"] == 7
+    for query in ("days=0", "days=15", "days=x", "owner=foreign", "clock=1"):
+        api.read("risks?" + query, status=422)
+    assert api.read("risks", other=True)["records"] == []
+    assert api.read("risks?days=1")["evidence"] == ["undetermined"]
+    p = generate_plan(api)
+    decide(api, p)
+    before = api.read("workspace"), api.read("schedules/current"), api.read("revision")
+    r = api.read("risks?days=1")
+    assert r["evidence"] == ["verified_fit"] and r["active_version"] == p["id"]
+    assert r["urgency"] == "low"
+    assert r == api.read("risks?days=1")
+    assert before == (
+        api.read("workspace"),
+        api.read("schedules/current"),
+        api.read("revision"),
+    )
+    assert api.read("risks", other=True)["active_version"] is None
+    change(api, path, remaining_estimate_minutes=180)
+    r = api.read("risks?days=1")
+    assert r["plan_status"] == "stale" and r["minimum_shortage"] == 60
+
+
+@pytest.mark.parametrize(
+    ("minutes", "level"),
+    [
+        (96, "high"),
+        (95, "moderate"),
+        (94, "moderate"),
+        (71, "moderate"),
+        (70, "low"),
+        (69, "low"),
+    ],
+)
+def test_risk_threshold(api: Client, minutes: int, level: str) -> None:
+    schedule_setup(api, minutes)
+    decide(api, generate_plan(api))
+    assert api.read("risks?days=1")["urgency"] == level

@@ -90,6 +90,7 @@ async def test_emulator_and_api(monkeypatch: pytest.MonkeyPatch, storage: str) -
             httpx.AsyncClient(transport=transport, base_url=url) as b,
         ):
             assert (await a.get("me")).status_code == 401
+            assert (await a.get("risks")).status_code == 401
             malformed = await a.get("auth/csrf", headers={"cookie": "sf_csrf=bad"})
             assert len(malformed.json()["csrf"]) == 43
             alice, bob = synthetic(), synthetic()
@@ -101,6 +102,9 @@ async def test_emulator_and_api(monkeypatch: pytest.MonkeyPatch, storage: str) -
             for client, credentials in [(a, alice), (b, bob)]:
                 result = await mutate(client, "POST", "auth/register", credentials)
                 assert result.status_code == 201
+                check_risk = await client.get("risks")
+                assert check_risk.status_code == 200
+                assert check_risk.headers["cache-control"] == "no-store"
                 registered.append(
                     provider.exchange(Credentials.model_validate(credentials), False)
                 )
@@ -191,6 +195,7 @@ async def test_emulator_and_api(monkeypatch: pytest.MonkeyPatch, storage: str) -
             assert (await mutate(a, "DELETE", "me", {})).status_code == 422
             assert (await mutate(a, "DELETE", "me", confirmation)).status_code == 204
             assert (await a.get("me")).status_code == 401
+            assert (await a.get("risks")).status_code == 401
             assert (await mutate(a, "POST", "auth/login", alice)).status_code == 401
             assert (await b.get("me")).status_code == 200
     finally:

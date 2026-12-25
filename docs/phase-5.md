@@ -66,4 +66,14 @@ Local pure runs use fifteen repetitions, overlapping rules, dependencies and a l
 - The first completed Mac browser run had 35 passes. The first group attempted 31 authentication operations inside the 30-per-minute window and the account deletion assertion failed. The final suite spaces both groups and keeps the limiter and assertions intact. The fresh Mac HTML report recorded 36 passes in 243.65 seconds, zero skipped, flaky or retried results and no attachments.
 - Twice each: connectivity and keyboard, mobile retry, public contract, CSRF, protected account, identity lifecycle, progress reload, corrections and splitting, archive and isolation, mobile overnight rules, activation with clock advance, rejection and staleness, partial approval, lock isolation, shared deficit, earlier deadline, missing estimate and fresh evidence after logging.
 - Frontend audit clear. The existing three moderate CLI advisories remain within [the local-only accepted boundaries](phase-2-security.md). No affected paths in the inspected builds. Pattern scans covered the index, built JS and final browser report. Hosted A and B only. See the PR for published results.
-- Awaiting owner review. No new dependencies, schema changes, production configuration or automatic plan changes.
+- No new dependencies, schema changes, production configuration or automatic plan changes.
+
+## Owner acceptance
+
+The owner completed personal application review and formally approved the implementation at `1f49c2e36158b4b4a09f2343087f929dd16c9a64`. Phase 5 is complete effective on merge of [PR #8](https://github.com/BirGeb23/SemesterFlow-AI/pull/8) after both hosted checks pass. The retained suites total 166 successful executions (105 backend, 25 frontend and 18 browser/HTTP journeys twice). The 72 oracle configurations covered 52,488 candidate allocations. All 80 positive cumulative shortage labels were detected across 48 configurations, with no observed overstatement. Follow-up checks are excluded from the total.
+
+The owner accepts dependence on declared estimates and availability, conservative withholding of unsupported proofs, existing heuristic and record limits, temporary review ports, and unmeasured production concurrency and real-student usability. A placement gap alone never proves a shortage. Feasibility can remain undetermined.
+
+Another tab may display the last timestamped assessment until focus, visibility change or the next scheduled refresh (normally within 30 seconds, possibly longer under timer throttling). Immediate cross-tab invalidation is deferred. Recovery must revalidate current state before activation.
+
+The three moderate Firebase CLI advisories remain conditionally accepted only under the [local security boundaries](phase-2-security.md). Keep CLI tooling separate, the emulator on loopback and hosted Stage C disabled. Use only synthetic records on a trusted isolated machine without production credentials.

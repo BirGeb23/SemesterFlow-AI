@@ -1,4 +1,5 @@
 "use client";
+import { Risk } from "@/components/academic/risk";
 import Link from "next/link";
 import { useState } from "react";
 import { useData } from "@/components/academic/shared";
@@ -36,6 +37,7 @@ export default function Overview() {
           Review study schedule →
         </Link>
       </section>
+      <Risk />
       <div className="columns">
         <section>
           <h2>Upcoming deadlines</h2>

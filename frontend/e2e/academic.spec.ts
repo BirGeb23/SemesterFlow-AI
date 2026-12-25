@@ -3,7 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { webOrigin } from "./servers";
 test.use({ trace: "off", video: "off", screenshot: "off" });
 
-// Ten temporary identities per pass share the API's 30/minute auth budget.
+// Fourteen temporary identities per pass share the API's 30/minute auth budget.
 // Space repeat groups out without changing the rate limiter or retrying tests.
 test.beforeAll(async ({}, info) => {
   if (info.repeatEachIndex > 0) {
@@ -334,4 +334,120 @@ test("preserve a locked session and isolate another student", async ({
       await other.close();
     }
   });
+});
+
+async function riskSetup(p: Page, kind: string) {
+  return p.evaluate(async (k) => {
+    async function send(path: string, body: object, method = "POST") {
+      const { csrf } = await (await fetch("/api/v1/auth/csrf")).json();
+      const res = await fetch("/api/v1/" + path, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrf,
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw Error(path + " " + res.status);
+      return res.json();
+    }
+    await send("me/preferences", { daily_limit_minutes: 480 }, "PATCH");
+    const term = await send("terms", {
+      title: "Spring",
+      starts_on: "2027-01-01",
+      ends_on: "2027-05-01",
+    });
+    const c = await send("courses", { title: "Science", term_id: term.id });
+    const day = "2027-01-11";
+    const a = await send("assignments", {
+      title: "Laboratory",
+      course_id: c.id,
+      initial_estimate_minutes:
+        k === "missing" ? null : k === "shared" ? 240 : 90,
+      deadline: { day, clock: k === "shared" ? "15:00" : "10:00", zone: "UTC" },
+    });
+    if (k === "shared")
+      await send("assignments", {
+        title: "Examination",
+        course_id: c.id,
+        initial_estimate_minutes: 240,
+        deadline: { day, clock: "15:00", zone: "UTC" },
+      });
+    const { revision } = await (await fetch("/api/v1/availability")).json();
+    await send(
+      "availability",
+      {
+        revision,
+        rules: [
+          {
+            kind: "available",
+            weekday: 0,
+            local_start: "09:00",
+            local_end: "15:00",
+            zone: "UTC",
+            effective_from: day,
+            ends_next_day: false,
+          },
+        ],
+      },
+      "PUT",
+    );
+    return a.id as string;
+  }, kind);
+}
+const riskBox = (p: Page) => p.getByRole("region", { name: "Workload check" });
+test.describe("workload evidence", () => {
+  // Each pass needs 28 academic and 3 account attempts. Split both passes.
+  test.beforeAll(async ({}, info) => {
+    info.setTimeout(90000);
+    await new Promise((resolve) => setTimeout(resolve, 61000));
+  });
+  test("shared deficit across two assignments", async ({ page: p }) =>
+    student(p, async () => {
+      await riskSetup(p, "shared");
+      await p.goto("/workspace");
+      await expect(riskBox(p)).toContainText("At least 120 min short");
+      await expect(riskBox(p)).toContainText("Critical");
+    }));
+  test("deadline shortage with later spare time", async ({ page: p }) =>
+    student(p, async () => {
+      await riskSetup(p, "early");
+      await p.setViewportSize({ width: 360, height: 780 });
+      await p.goto("/schedule");
+      const box = riskBox(p);
+      await box.getByText(/Deadline breakdown/).press("Enter");
+      await expect(
+        box.getByText(/30 min short by this deadline/),
+      ).toBeVisible();
+      await expect(box).not.toContainText("Across the entire range");
+      expect(
+        await p.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(360);
+    }));
+  test("missing effort requests review", async ({ page: p }) =>
+    student(p, async () => {
+      await riskSetup(p, "missing");
+      await p.goto("/workspace");
+      const box = riskBox(p);
+      await box.getByText("Review coursework").click();
+      await expect(box.getByText("Add an estimate")).toBeVisible();
+      await expect(box).not.toContainText("Verified fit");
+    }));
+  test("fresh evidence after confirmed work", async ({ page: p }) =>
+    student(p, async () => {
+      const id = await riskSetup(p, "early");
+      await p.goto("/schedule");
+      await expect(riskBox(p)).toContainText("At least 30 min short");
+      const tab = await p.context().newPage();
+      await tab.goto("/assignments/" + id);
+      await tab.getByLabel("Confirmed minutes worked").fill("40");
+      await tab.getByText("Log work", { exact: true }).click();
+      await expect(tab.getByText(/^50 known min remaining/)).toBeVisible();
+      await tab.close();
+      await p.bringToFront();
+      await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(riskBox(p)).toContainText("50 min due in this range");
+      await expect(riskBox(p)).not.toContainText("min short");
+    }));
 });

@@ -1,4 +1,5 @@
 "use client";
+import { Risk } from "@/components/academic/risk";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useData, read } from "@/components/academic/shared";
@@ -127,6 +128,7 @@ export default function Schedule() {
           <button onClick={() => location.reload()}>Reload schedule</button>
         </p>
       )}
+      {!busy && <Risk days={days} detail />}
       {draft && (
         <section aria-label="Schedule preview" className="preview">
           <Agenda plan={draft} preview />

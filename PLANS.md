@@ -85,16 +85,18 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 ## Phase 5 — Workload and deadline risk
 
-**Depends on** Phase 4. Calibrate risk thresholds with representative cross-major fixtures and document boundary examples.
+**Depends on** Phase 4. **Complete on merge of [PR #8](https://github.com/BirGeb23/SemesterFlow-AI/pull/8).** The owner personally reviewed the application and formally approved [the implementation, verification evidence and limitations](docs/phase-5.md). Immediate cross-tab invalidation remains a future improvement.
 
-- [ ] Calculate shared capacity, slack, overdue work and shortfall evidence. Display reasons and refresh risks after changes.
-- [ ] Compare synthetic cases with independently known outcomes and test each threshold in the API and UI (FR-RISK-01, FR-RISK-02).
+- [x] Calculate shared capacity, slack, overdue work and shortfall evidence. Display reasons and refresh risks after changes.
+- [x] Compare synthetic cases with independently known outcomes and test each threshold in the API and UI (FR-RISK-01, FR-RISK-02).
 
 **Pass** — Detect every labeled cumulative deficit in the fixed regression set, including the two-hour shared deficit. Make zero false impossibility claims on known feasible fixtures.
 
 ## Phase 6 — Academic Recovery Mode
 
-**Depends on** Phase 5. This is the signature workflow.
+**Depends on** Phase 5. Planning only after merge verification. Implementation requires separate approval.
+
+- [ ] Revalidate the exact recovery proposal against the latest academic state inside the activation transaction. A previous risk assessment cannot authorize activation. Reject stale proposals and require a new review.
 
 - [ ] Capture disruptions, recalculate unfinished work, preserve valid locks, compare versions and support rejection or activation.
 - [ ] Test missed sessions, illness-related lost time, changed deadlines, effort revisions and impossible recovery with Pytest and Playwright (FR-REC-01, FR-REC-02, FR-REC-03, FR-REC-04).

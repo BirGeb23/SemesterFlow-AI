@@ -94,7 +94,7 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 ## Phase 6 — Academic Recovery Mode
 
-**Depends on** Phase 5. [Recovery implementation and verification](docs/phase-6.md) are under review. The repeated Mac run passed 52/52. See the evidence note on backend timing. Owner acceptance is pending.
+**Depends on** Phase 5. **Complete on merge of [PR #9](https://github.com/BirGeb23/SemesterFlow-AI/pull/9).** The owner personally tested and formally approved [Academic Recovery Mode](docs/phase-6.md). The synchronized verification passed 52/52.
 
 - [x] Revalidate the exact recovery proposal against the latest academic state inside the activation transaction. A previous risk assessment cannot authorize activation. Reject stale proposals and require a new review.
 
@@ -106,7 +106,7 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 ## Phase 7 — Verified AI assistance
 
-**Depends on** Phase 6. Before provider integration review Gemini model selection, usage limits and data processing terms. Define upload bounds and temporary data expiry.
+**Depends on** Phase 6. Planning only after successful merge verification. Implementation and live provider tests require separate authorization. Before provider integration review Gemini model selection, usage limits and data processing terms. Define upload bounds and temporary data expiry.
 
 - [ ] Add text and PDF ingestion, Gemini adapter, candidate review, decomposition and editable estimates.
 - [ ] Use synthetic syllabi and mocked model outputs to test malformed input, prompt injection, duplicates, ambiguity, corrections, provider outage and cleanup (FR-IMPORT-01, FR-IMPORT-02, FR-AI-01, NFR-UPLOAD-01, NFR-MODEL-01, NFR-DISCLOSE-01).

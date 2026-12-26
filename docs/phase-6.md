@@ -1,6 +1,6 @@
 # Academic Recovery Mode · Phase 6 review
 
-**Draft for personal review.** The browser acceptance gate is still open. Use the [Mac setup and verification instructions](local-development.md) with Node 24 and the repository's npm. Only synthetic records on a trusted development computer are supported.
+**Ready for personal review in [PR #9](https://github.com/BirGeb23/SemesterFlow-AI/pull/9).** Approval and merge remain pending. Use the [Mac setup and verification instructions](local-development.md) with Node 24 and the repository's npm. Only synthetic records on a trusted development computer are supported.
 
 ## Try it yourself
 
@@ -53,9 +53,10 @@ Draft lifetime is at most 30 minutes, bounded by midnight, upcoming starts and t
 
 ## Verification record
 
-- 118 backend and 27 frontend tests passed. Includes PostgreSQL migration, rollback, reapplication, emulator integration, owner boundaries, erasure, concurrent decisions, failure rollback, stale inputs, forged payloads and bypass rejection. Ruff, mypy, ESLint, Prettier, TypeScript and production build passed. Existing Starlette test-client deprecation warning.
+- 119 backend and 27 frontend tests passed. Includes PostgreSQL migration, rollback, reapplication, emulator integration, owner boundaries, erasure, concurrent decisions, failure rollback, stale inputs, forged payloads and bypass rejection. Ruff, mypy, ESLint, Prettier, TypeScript and production build passed. Existing Starlette test-client deprecation warning.
 - New independent search over 72 six-minute configurations enumerates 729 assignments each with a required predecessor, daily cap, protected minute and optional reservation. No overstated minimum or invalid returned occupancy observed. All 85 known feasible fixtures had a complete option. All 20 daily-limit deficits and 17 historical gaps were replayed. Separate fixtures cover split/merge movement and the real deadline trade-off of 35 versus 30 total minutes unplaced.
-- Playwright discovered 26 journeys twice. This environment denied Chromium Mach port registration before the first assertion. The run stopped at the first launch failure, with 51 executions unrun. The 52-pass gate remains pending in a permitted Mac Terminal. Hosted Stage C remains disabled.
+- The sandbox denied Chromium Mach port registration. A separate Mac HTML report recorded 52/52 successful executions in 343.22 seconds, 26 journeys twice with exactly one attempt each, zero flakes, skips or attachments. New journeys cover missed work, lost time, deadlines, prerequisites, conflicting locks, unknown effort, stale approval and mobile review. Hosted Stage C remains disabled.
+- The Mac run started before the final backend refinements in a769171. Frontend and browser test sources did not change. Subsequent backend checks covered the out-of-range lock explanation, running-minute expiry, ranking when only the baseline is stale, and two-option recovery history after rejection, supersession and cleanup. The live Report exercise through Next.js verified rejection, regeneration, activation, 120 logged minutes retained and 60 minutes short. The Mac result is retained journey evidence, not a new full browser run against the final backend.
 - The frontend dependency audit returned zero. Project npm 11.21.3 reports seven moderate CLI package entries under the three [existing conditional advisories](phase-2-security.md). System npm 11.11.0 also reports the existing exegesis-express parent via exegesis, which fails the strict package allowlist with that npm. No fourth advisory, lockfile change or production path was found. Use the documented project runtime. No allowlist expansion.
 
 ### Local performance

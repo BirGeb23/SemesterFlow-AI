@@ -136,7 +136,7 @@ PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --reporter=list,html
 npx --no-install playwright show-report
 ```
 
-Expect 118 backend passes, 27 frontend passes and 26 Playwright passes per run. Use the repeated command below for 52 executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
+Expect 119 backend passes, 27 frontend passes and 26 Playwright passes per run. Use the repeated command below for 52 executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
 
 ## Repeat just the Chromium and HTTP checks
 

@@ -925,3 +925,35 @@ def test_recovery_elapsed_partial_log(api: Client) -> None:
         status=409,
     )
     assert api.read(path)["actual_minutes"] == 20
+
+
+def test_recovery_two_options_retained(api: Client) -> None:
+    path = schedule_setup(api, 60)
+    p = generate_plan(api)
+    decide(api, p)
+    # A new, earlier deadline competes with the original 09:00 session.
+    task_path = task(api, 60)
+    change(api, task_path, deadline=dict(day="2027-01-11", clock="10:00", zone="UTC"))
+    e = api.send_data(
+        "recovery/preview",
+        dict(base_id=p["id"], revision=api.read("revision"), reason="deadline", days=1),
+    )
+    url = "recovery/" + e["id"]
+    assert e["summary"]["baseline_stale"] and not e["summary"]["reasons"]
+    first, second = e["options"]
+    assert first["strategy"] == "deadlines" and first["gap"] == 0
+    assert second["strategy"] == "routine" and second["gap"] == 60
+    api.send_data(
+        url + "/apply", dict(digest=e["digest"], option_id=first["id"]), status=200
+    )
+    assert api.read("schedules/" + second["id"])["state"] == "rejected"
+    change(api, path, remaining_estimate_minutes=30)
+    replacement = generate_plan(api)
+    decide(api, replacement)
+    with Session(api.app.state.engine) as db:
+        plans.cleanup(db, fixed + timedelta(days=8))
+        db.commit()
+    api.read("schedules/" + second["id"], status=404)
+    history = api.read(url)
+    assert history["options"] == e["options"]
+    assert history["receipt"]["selected"] == first["id"]

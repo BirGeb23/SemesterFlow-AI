@@ -1,6 +1,6 @@
 # SemesterFlow AI architecture
 
-**Local identity, academic records, scheduling and workload analysis** · [Engine, activation and data contract](phase-4.md) · [Implemented schema, API and tests](phase-3.md). Recovery, AI and calendar sections describe future phases.
+**Local identity, academic records, scheduling and workload analysis** · [Engine, activation and data contract](phase-4.md) · [Implemented schema, API and tests](phase-3.md). [Phase 6 recovery](phase-6.md) reuses the scheduler and evidence analyzer. AI and calendar sections describe future phases.
 
 [Overview](../README.md) · [Requirements and tests](requirements.md) · [Delivery plan](../PLANS.md)
 
@@ -16,7 +16,7 @@ Academic Recovery Mode needs a trustworthy record of completed work and an expla
 | backend/app/services | Coordinate workflows, enforce ownership, validate business rules, manage approvals and transaction boundaries. |
 | backend/app/models, repositories, db | SQLAlchemy mappings, owner-scoped queries and PostgreSQL transactions. Alembic migrations live under backend/migrations. |
 | backend/app/scheduling | Pure calculations for remaining work, eligible intervals, placement, invariant checks and risk evidence. |
-| backend/app/recovery | Compare the active plan with new constraints, call the same scheduler and calculate a change summary. |
+| backend/app/scheduling/recovery.py | Compare the active plan with new constraints, call the same scheduler and calculate a change summary. |
 | backend/app/ai | Gemini adapter, prompts, strict output schemas, proposal validation and a small registry of permitted tools. |
 | backend/app/integrations | Provider-specific adapters. Google Calendar is deferred. No calendar permissions in the core MVP. |
 
@@ -185,7 +185,7 @@ Use JSON under `/api/v1` with multipart PDF uploads, ISO 8601 timestamps with of
 | Comparison | GET /schedules/{id}/comparison against its base version, GET /recovery/{id} for the proposal and comparison |
 | Constraints | GET and PUT /availability, GET and POST /commitments, PATCH and DELETE /commitments/{id} |
 | Planning | POST /schedules/generate, GET /schedules/current and /schedules/{id}, POST /schedules/{id}/activate or /reject, GET /risks |
-| Progress and recovery | POST /study-sessions/{id}/complete or /miss, POST /recovery/preview and /recovery/{id}/apply or /reject |
+| Progress and recovery | Use existing assignment work logs, then POST /recovery/preview and /recovery/{id}/apply or /reject |
 | AI review | POST /syllabus-imports, GET /syllabus-imports/{id}, POST /syllabus-imports/{id}/confirm, POST /assignments/{id}/decomposition or /estimate |
 | Agent | POST /agent/messages, GET /ai-proposals/{id}, POST /ai-proposals/{id}/approve or /reject |
 | Calendar, deferred | GET /calendar/connect and /calendar/callback, DELETE /calendar/connection, POST /calendar/preview and /calendar/change-sets/{id}/approve or /reject |

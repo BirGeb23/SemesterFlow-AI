@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.v1.academic import router
 from app.api.v1.availability import router as availability_router
 from app.api.v1.identity import DB, current
+from app.api.v1.recovery import router as recovery_router
 from app.api.v1.risks import router as risk_router
 from app.api.v1.schedule import clock as plan_clock
 from app.api.v1.schedule import router as schedule_router
@@ -67,6 +68,7 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[Client]:
     app.include_router(availability_router)
     app.include_router(schedule_router)
     app.include_router(risk_router)
+    app.include_router(recovery_router)
     ids = [uuid4(), uuid4()]
 
     def principal(request: Request, db: DB) -> tuple[User, AuthSession]:
@@ -741,6 +743,16 @@ def test_lock_outside_requested_horizon(api: Client) -> None:
     session = "study-sessions/" + p["sessions"][0]["id"]
     api.send_data(session, dict(locked=True, revision=1), "PATCH", 200)
     api.send_data("schedules/generate", dict(days=1), status=409)
+    blocked = api.send_data(
+        "recovery/preview",
+        dict(
+            base_id=p["id"],
+            revision=api.read("revision"),
+            reason="availability",
+            days=1,
+        ),
+    )
+    assert not blocked["options"] and blocked["summary"]["outside"][0]["fixed"]
     api.send_data(session, dict(locked=False, revision=2), "PATCH", 200)
     assert generate_plan(api)["result"]["state"] == "blocked"
 
@@ -801,3 +813,147 @@ def test_risk_threshold(api: Client, minutes: int, level: str) -> None:
     schedule_setup(api, minutes)
     decide(api, generate_plan(api))
     assert api.read("risks?days=1")["urgency"] == level
+
+
+def recovery(api: Client) -> tuple[str, Row]:
+    path = schedule_setup(api, 60)
+    p = generate_plan(api)
+    decide(api, p)
+    change(api, path, remaining_estimate_minutes=180)
+    body = dict(base_id=p["id"], revision=api.read("revision"), reason="effort", days=1)
+    key = str(uuid4())
+    event = api.send_data("recovery/preview", body, key=key)
+    assert event == api.send_data("recovery/preview", body, key=key)
+    assert event["summary"]["minimum_shortage"] == 60
+    return path, event
+
+
+def test_recovery_apply(api: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    path, e = recovery(api)
+    url = "recovery/" + e["id"]
+    api.read(url, other=True, status=404)
+    item = e["options"][0]
+    for route in ("activate", "reject"):
+        decide(api, dict(id=item["id"], digest=item["content"]), route, 409)
+    body = dict(option_id=item["id"], digest=e["digest"])
+    api.send_data(url + "/apply", body, status=409)
+    body["acknowledge_partial"] = True
+    original = plans.decide
+
+    def fail(*args: Any) -> None:
+        original(*args)
+        raise RuntimeError("Rollback")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(plans, "decide", fail)
+        with pytest.raises(RuntimeError):
+            api.send_data(url + "/apply", body)
+    assert api.read("schedules/current")["id"] == e["base_id"]
+
+    def submit(key: str) -> int:
+        return int(
+            api.post(
+                url + "/apply", json=body, headers={"Idempotency-Key": key}
+            ).status_code
+        )
+
+    keys = [str(uuid4()), str(uuid4())]
+    with ThreadPoolExecutor(2) as pool:
+        states = list(pool.map(submit, keys))
+    assert sorted(states) == [200, 409]
+    assert (
+        api.send_data(url + "/apply", body, status=200, key=keys[states.index(200)])
+        == api.read(url)["receipt"]
+    )
+    assert api.read("schedules/current")["id"] == item["id"]
+    change(api, path, remaining_estimate_minutes=100)
+    with Session(api.app.state.engine) as db:
+        plans.cleanup(db, fixed + timedelta(days=9))
+        db.commit()
+    assert api.read(url)["options"] == e["options"]
+
+
+def test_recovery_reject(api: Client) -> None:
+    path, e = recovery(api)
+    url = "recovery/" + e["id"]
+    change(api, path, remaining_estimate_minutes=200)
+    api.send_data(
+        url + "/apply",
+        dict(
+            option_id=e["options"][0]["id"],
+            digest=e["digest"],
+            acknowledge_partial=True,
+        ),
+        status=409,
+    )
+    api.send_data(url + "/reject", dict(digest=e["digest"]), status=200)
+    assert api.read("schedules/current")["id"] == e["base_id"]
+    assert api.read(path)["known_minutes"] == 200
+
+
+def test_recovery_stale_or_tampered(api: Client) -> None:
+    _, e = recovery(api)
+    url = "recovery/" + e["id"] + "/apply"
+    choice = dict(
+        digest=e["digest"], option_id=e["options"][0]["id"], acknowledge_partial=True
+    )
+    api.send_data(url, dict(choice, digest="0" * 64), status=409)
+    api.send_data(url, dict(choice, sessions=[]), status=422)
+    api.send_data(url, choice, other=True, status=404)
+    api.app.dependency_overrides[plan_clock] = lambda: fixed + timedelta(minutes=30)
+    api.send_data(url, choice, status=409)
+    assert api.read("schedules/current")["id"] == e["base_id"]
+
+
+def test_recovery_elapsed_partial_log(api: Client) -> None:
+    path = schedule_setup(api)
+    p = generate_plan(api)
+    decide(api, p)
+    api.app.dependency_overrides[plan_clock] = lambda: fixed + timedelta(minutes=80)
+    log_work(api, path, 20)
+    body = dict(base_id=p["id"], revision=api.read("revision"), reason="missed", days=1)
+    e = api.send_data("recovery/preview", body)
+    assert e["summary"]["actual"] == 20
+    item = e["options"][0]
+    assert item["fixed"] == 40 and item["placed"] == 60
+    api.app.dependency_overrides[plan_clock] = lambda: fixed + timedelta(minutes=81)
+    api.send_data(
+        "recovery/" + e["id"] + "/apply",
+        dict(option_id=item["id"], digest=e["digest"]),
+        status=409,
+    )
+    assert api.read(path)["actual_minutes"] == 20
+
+
+def test_recovery_two_options_retained(api: Client) -> None:
+    path = schedule_setup(api, 60)
+    p = generate_plan(api)
+    decide(api, p)
+    # A new, earlier deadline competes with the original 09:00 session.
+    task_path = task(api, 60)
+    change(api, task_path, deadline=dict(day="2027-01-11", clock="10:00", zone="UTC"))
+    e = api.send_data(
+        "recovery/preview",
+        dict(base_id=p["id"], revision=api.read("revision"), reason="deadline", days=1),
+    )
+    url = "recovery/" + e["id"]
+    assert e["summary"]["baseline_stale"] and not e["summary"]["reasons"]
+    first, second = e["options"]
+    assert first["strategy"] == "deadlines" and first["gap"] == 0
+    assert second["strategy"] == "routine" and second["gap"] == 60
+    api.send_data(
+        url + "/apply", dict(digest=e["digest"], option_id=first["id"]), status=200
+    )
+    assert api.read("schedules/" + second["id"])["state"] == "rejected"
+    change(api, path, remaining_estimate_minutes=30)
+    replacement = generate_plan(api)
+    decide(api, replacement)
+    with Session(api.app.state.engine) as db:
+        plans.cleanup(db, fixed + timedelta(days=8))
+        db.commit()
+    api.read("schedules/" + second["id"], status=404)
+    history = api.read(url)
+    assert history["options"] == e["options"]
+    assert history["receipt"]["selected"] == first["id"]

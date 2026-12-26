@@ -69,7 +69,7 @@ async def test_emulator_and_api(monkeypatch: pytest.MonkeyPatch, storage: str) -
                 conn.exec_driver_sql(
                     "SELECT version_num FROM alembic_version"
                 ).scalar_one()
-                == "0006"
+                == "0007"
             )
     else:
         app.state.engine.dispose()
@@ -347,7 +347,7 @@ async def test_postgres_restart_expiry_and_recovery(
                     for t in Base.metadata.tables.values()
                     if t.name not in {"users", "student_preferences", "auth_sessions"}
                 ]
-                assert len(tables) == 10
+                assert len(tables) == 11
                 for table in tables:
                     assert (
                         db.scalar(
@@ -488,3 +488,11 @@ async def populate(client: httpx.AsyncClient) -> None:
         await mutate(client, "PATCH", "me/preferences", dict(break_minutes=20))
     ).status_code == 200
     assert (await client.get("schedules/current")).json()["stale"]
+    event = await add(
+        "recovery/preview",
+        days=7,
+        base_id=plan["id"],
+        reason="multiple",
+        revision=(await client.get("availability")).json()["revision"],
+    )
+    assert event["options"]

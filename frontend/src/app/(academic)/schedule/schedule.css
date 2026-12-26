@@ -95,3 +95,55 @@
     font-size: 1.1rem;
   }
 }
+.schedule .recovery {
+  padding: clamp(1rem, 3vw, 1.7rem);
+  margin: 1.2rem 0;
+  background: #faf9ff;
+  border: 1px solid #d8d3ef;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.recovery h2 {
+  font-size: 1.35rem;
+  font-weight: 650;
+}
+.recovery p,
+.recovery details,
+.recovery label {
+  margin-block: 0.7rem;
+  display: block;
+}
+.recovery summary {
+  cursor: pointer;
+  color: #433699;
+  font-weight: 600;
+}
+.recovery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+}
+.recovery-grid article {
+  min-width: 0;
+  background: white;
+  border: 1px solid #dedbec;
+  border-radius: 14px;
+  padding: 1rem;
+}
+.recovery-grid h4 {
+  margin-top: 1rem;
+  font-weight: 650;
+}
+.recovery-grid button {
+  background: #513eba;
+  color: white;
+}
+.recovery li {
+  padding: 0.55rem 0;
+  border-bottom: 1px solid #eeeaf9;
+}
+.recovery button,
+.recovery select {
+  max-width: 100%;
+  white-space: normal;
+}

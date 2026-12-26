@@ -45,7 +45,7 @@ def test_postgres_migration(monkeypatch: pytest.MonkeyPatch) -> None:
                 conn.exec_driver_sql(
                     "SELECT version_num FROM alembic_version"
                 ).scalar_one()
-                == "0006"
+                == "0007"
             )
             # Run each transition independently on a synthetic Phase 2 account.
             from app.db.models import Preferences, User
@@ -61,7 +61,7 @@ def test_postgres_migration(monkeypatch: pytest.MonkeyPatch) -> None:
                 )
             )
             conn.execute(insert(Preferences).values(user_id=uid, break_minutes=17))
-            for i in range(2, 7):
+            for i in range(2, 8):
                 for rev in (i, i - 1, i):
                     if rev == i:
                         command.upgrade(config, f"{rev:04}")

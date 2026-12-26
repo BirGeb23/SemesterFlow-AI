@@ -451,3 +451,179 @@ test.describe("workload evidence", () => {
       await expect(riskBox(p)).not.toContainText("min short");
     }));
 });
+
+test.describe("academic recovery", () => {
+  test.beforeAll(async ({}, info) => {
+    info.setTimeout(90000);
+    await new Promise((resolve) => setTimeout(resolve, 61000));
+  });
+  for (const kind of [
+    "missed",
+    "availability",
+    "deadline",
+    "prerequisites",
+    "lock",
+    "unknown",
+    "stale",
+    "mobile",
+  ]) {
+    test("recovery · " + kind, async ({ page: p }) =>
+      student(p, async () => {
+        if (kind === "mobile")
+          await p.setViewportSize({ width: 360, height: 800 });
+        const id = await riskSetup(p, "early");
+        const base = await p.evaluate(
+          async ({ id, k }) => {
+            async function write(path: string, body: object, method = "POST") {
+              const { csrf } = await (await fetch("/api/v1/auth/csrf")).json();
+              const response = await fetch("/api/v1/" + path, {
+                method,
+                headers: {
+                  "Content-Type": "application/json",
+                  "Idempotency-Key": crypto.randomUUID(),
+                  "X-CSRF-Token": csrf,
+                },
+                body: JSON.stringify(body),
+              });
+              if (!response.ok) throw Error(path + " " + response.status);
+              return response.json();
+            }
+            const path = "assignments/" + id;
+            const deadline = { day: "2027-01-11", clock: "15:00", zone: "UTC" };
+            const a = await write(path, { revision: 1, deadline }, "PATCH");
+            const draft = await write("schedules/generate", { days: 1 });
+            await write("schedules/" + draft.id + "/activate", {
+              digest: draft.digest,
+            });
+            if (k === "missed")
+              await write(path + "/work-logs", {
+                revision: a.revision,
+                actual_minutes: 30,
+              });
+            if (k === "lock")
+              await write(
+                "study-sessions/" + draft.sessions[0].id,
+                { revision: 1, locked: true },
+                "PATCH",
+              );
+            if (["availability", "lock"].includes(k))
+              await write("commitments", {
+                kind: "unavailable",
+                start: { ...deadline, clock: k === "lock" ? "09:00" : "10:00" },
+                end: deadline,
+              });
+            if (k === "deadline")
+              await write(
+                path,
+                {
+                  revision: a.revision,
+                  deadline: { ...deadline, clock: "10:00" },
+                },
+                "PATCH",
+              );
+            if (k === "unknown")
+              await write("assignments", {
+                title: "Unestimated",
+                course_id: a.course_id,
+                deadline,
+              });
+            if (k === "prerequisites") {
+              const steps = await write(path + "/subtasks", {
+                revision: a.revision,
+                confirmed: true,
+                revise_balance: true,
+                steps: [
+                  { title: "Read first", initial_estimate_minutes: 60 },
+                  { title: "Then write", initial_estimate_minutes: 60 },
+                ],
+              });
+              await write(
+                "subtasks/" + steps[1].id + "/dependencies",
+                { revision: 1, prerequisites: [steps[0].id] },
+                "PUT",
+              );
+            }
+            if (k === "mobile")
+              await write(
+                path,
+                { revision: a.revision, remaining_estimate_minutes: 120 },
+                "PATCH",
+              );
+            return draft.id;
+          },
+          { id, k: kind },
+        );
+        if (kind === "missed")
+          await p.setExtraHTTPHeaders({ "X-Test-Time": "later" });
+        await p.goto("/schedule");
+        const r = p.getByRole("region", { name: "Academic recovery" });
+        await r.getByText("Review recovery", { exact: true }).press("Enter");
+        const preview = r.getByRole("button", {
+          name: "Compare recovery options",
+        });
+        await preview.press("Enter");
+        if (kind === "lock") {
+          await expect(r.getByRole("alert")).toContainText(/lock|reservation/i);
+          await expect(r.getByRole("button", { name: /Approve/ })).toHaveCount(
+            0,
+          );
+          return;
+        }
+        await expect(r.getByText(/Comparison ready/)).toBeVisible();
+        if (kind === "missed") {
+          await expect(r).toContainText("30 min logged");
+          await r.getByRole("button", { name: /Reject options/ }).click();
+          await expect(r).toContainText("Recovery rejected");
+          expect(
+            (await (await p.request.get("/api/v1/schedules/current")).json())
+              .id,
+          ).toBe(base);
+          await preview.click();
+        }
+        const option = r.getByRole("article").first();
+        const approve = option.getByRole("button", { name: /Approve/ });
+        if (kind === "stale") {
+          const q = await p.context().newPage();
+          await q.goto("/assignments/" + id);
+          await q.getByLabel("Confirmed minutes worked").fill("10");
+          await q.getByText("Log work", { exact: true }).click();
+          await expect(q.getByText(/^80 known min remaining/)).toBeVisible();
+          await q.close();
+          await p.bringToFront();
+          if (await approve.isEnabled()) await approve.click();
+          await expect(r.getByRole("alert")).toContainText(/stale|changed/i);
+          expect(
+            (await (await p.request.get("/api/v1/schedules/current")).json())
+              .id,
+          ).toBe(base);
+          return;
+        }
+        if (["availability", "deadline", "unknown"].includes(kind)) {
+          await expect(approve).toBeDisabled();
+          await expect(option).toContainText(
+            kind === "unknown" ? "Unestimated" : "30 min unplaced",
+          );
+          await option.getByRole("checkbox").check();
+        }
+        if (kind === "prerequisites") {
+          await option.getByText("Proposed sessions").click();
+          await expect(option).toContainText(/Read first.*Then write/s);
+        }
+        if (kind === "mobile")
+          expect(
+            await p.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(360);
+        await approve.press("Enter");
+        await expect(r).toContainText("Recovery active");
+        await p.reload();
+        await expect(r).toContainText("Recovery active");
+        const current = await (
+          await p.request.get("/api/v1/schedules/current")
+        ).json();
+        expect(current.id).not.toBe(base);
+        if (kind === "missed")
+          expect(current.result.balances[0].pending).toBe(60);
+      }),
+    );
+  }
+});

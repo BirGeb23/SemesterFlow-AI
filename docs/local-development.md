@@ -1,4 +1,4 @@
-# SemesterFlow through Phase 5 on a Mac
+# SemesterFlow through Phase 6 on a Mac
 
 Use only disposable, invented accounts on a trusted, single-user computer. Read the [retention and deletion policy](privacy.md) first. No production Firebase project, key, login, Docker or paid service is required. Do not open the emulator to the network.
 
@@ -55,7 +55,7 @@ APP_ENV=test DB_TARGET=e2e uv run --frozen alembic upgrade head
 APP_ENV=development DB_TARGET=dev AUTH_MODE=emulator FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 uv run --frozen uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Expect revision 0006. The database names are semesterflow_dev, semesterflow_test and semesterflow_e2e respectively. Never downgrade the development database to test a migration. The migration test upgrades, downgrades and reapplies the revision on an empty temporary schema in semesterflow_test and rolls back. Inspect offline DDL with `uv run --frozen alembic upgrade head --sql` in backend. This does not execute it.
+Expect revision 0007. The database names are semesterflow_dev, semesterflow_test and semesterflow_e2e respectively. Never downgrade the development database to test a migration. The migration test upgrades, downgrades and reapplies the revision on an empty temporary schema in semesterflow_test and rolls back. Inspect offline DDL with `uv run --frozen alembic upgrade head --sql` in backend. This does not execute it.
 
 **Terminal D** starts Next.js.
 
@@ -109,6 +109,10 @@ Use fresh synthetic accounts and UTC dates. Set Account to UTC, daily limit 480,
 3. Leave an estimate blank on another assignment and omit its due time. Check Review coursework for corrections. An unknown estimate cannot erase an already proven gap. Remove the uncertainty by filling the missing information before testing a fit.
 4. To see Low, use a fresh account with only a 60-minute assignment due tomorrow at 15:00 and the same availability. Generate and activate a complete two-day schedule. Keep that horizon selected. Verify the checked fit, then change a record to invalidate it. Reauthenticate and delete disposable accounts after review.
 
+## Try Phase 6
+
+Use the [Report exercise and expected results](phase-6.md#try-it-yourself).
+
 ## Verify
 
 From another terminal with the prelude, run the full suite. Keep ports 3100 and 8100 free. Playwright starts and stops its own application processes. Use a dedicated local browser profile and avoid simultaneous dev and test accounts on localhost since cookies do not distinguish ports.
@@ -132,7 +136,7 @@ PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --reporter=list,html
 npx --no-install playwright show-report
 ```
 
-Expect 105 backend passes, 25 frontend passes and 18 Playwright passes per run. Use the repeated command below for 36 executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
+Expect 119 backend passes, 27 frontend passes and 26 Playwright passes per run. Use the repeated command below for 52 executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
 
 ## Repeat just the Chromium and HTTP checks
 
@@ -144,7 +148,7 @@ PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --repeat-each=2 --retries=0 --rep
 npx --no-install playwright show-report
 ```
 
-Allow about four minutes, including three 61-second pauses between authentication-heavy groups to respect the authentication limiter. Confirm a fresh timestamp and thirty-six passes without skips or retries. In particular, require the mobile account test to sign out, sign back in, restore preferences and delete the account. A previous report stopped at a nonunique text locator. The corrected test selects the exact Sign out button. Do not publish raw test artifacts.
+Allow about six minutes, including five 61-second pauses between authentication-heavy groups to respect the authentication limiter. Confirm a fresh timestamp and fifty-two passes without skips or retries. In particular, require the mobile account test to sign out, sign back in, restore preferences and delete the account. A previous report stopped at a nonunique text locator. The corrected test selects the exact Sign out button. Do not publish raw test artifacts.
 
 ## Troubleshooting
 

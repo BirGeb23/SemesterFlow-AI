@@ -36,6 +36,8 @@ type Balance = {
   reasons: string[];
 };
 export type Plan = {
+  days: number;
+  event_id: string | null;
   id: string;
   digest: string;
   zone: string;

@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.api.v1.academic import router as academic_router
 from app.api.v1.availability import router as availability_router
 from app.api.v1.identity import router as identity_router
+from app.api.v1.recovery import router as recovery_router
 from app.api.v1.risks import router as risk_router
 from app.api.v1.router import router
 from app.api.v1.schedule import router as schedule_router
@@ -77,6 +78,7 @@ def create_app() -> FastAPI:
         app.include_router(availability_router)
         app.include_router(schedule_router)
         app.include_router(risk_router)
+        app.include_router(recovery_router)
 
     @app.middleware("http")
     async def privacy(

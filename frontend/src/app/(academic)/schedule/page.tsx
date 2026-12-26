@@ -1,4 +1,5 @@
 "use client";
+import { Recovery } from "@/components/academic/recovery";
 import { Risk } from "@/components/academic/risk";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -129,6 +130,7 @@ export default function Schedule() {
         </p>
       )}
       {!busy && <Risk days={days} detail />}
+      {current && <Recovery key={current.id} plan={current} />}
       {draft && (
         <section aria-label="Schedule preview" className="preview">
           <Agenda plan={draft} preview />

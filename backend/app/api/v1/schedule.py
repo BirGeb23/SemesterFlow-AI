@@ -79,6 +79,7 @@ def view(repo: Store, row: Row, now: datetime) -> Row:
     return dict(
         id=row["id"],
         state=row["state"],
+        event_id=row["event_id"],
         stale=stale,
         expired=draft and row["expires_at"] <= now,
         expires_at=row["expires_at"],
@@ -128,6 +129,8 @@ def decision(
     repo: Store, id: UUID, key: UUID, data: Decision, now: datetime, action: str
 ) -> Row:
     row = repo.get(versions, id)
+    if row["event_id"]:
+        raise conflict("Decide grouped options through recovery.")
     identity = fingerprint(dict(data.model_dump(), action=action, id=id))
     if repo.rows(versions, decision_key=key):
         if row["decision_key"] == key and row["decision_hash"] == identity:

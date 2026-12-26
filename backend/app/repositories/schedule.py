@@ -11,7 +11,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session as Database
 
 from app.db.models import User
-from app.db.schedule import sessions, versions
+from app.db.schedule import events, sessions, versions
 from app.repositories.academic import Records, Row, conflict, fingerprint
 from app.scheduling.calendar import boundaries, instant, minute
 from app.scheduling.model import Proposal, Review, Session, Snapshot
@@ -73,7 +73,15 @@ def relock(repo: Records, s: Snapshot) -> None:
         raise conflict("Active plan changed. Regenerate.")
 
 
-def store(repo: Records, s: Snapshot, p: Proposal, key: UUID, body: Row) -> Row:
+def store(
+    repo: Records,
+    s: Snapshot,
+    p: Proposal,
+    key: UUID,
+    body: Row,
+    event_id: UUID | None = None,
+    strategy: str | None = None,
+) -> Row:
     snapshot = snapshots.dump_python(s, mode="json")
     result = proposals.dump_python(p, mode="json")
     digest = fingerprint(snapshot)
@@ -83,6 +91,8 @@ def store(repo: Records, s: Snapshot, p: Proposal, key: UUID, body: Row) -> Row:
     )
     record = dict(
         user_id=repo.user.id,
+        event_id=event_id,
+        strategy=strategy,
         base_id=UUID(s.base) if s.base else None,
         planning_revision=s.revision,
         snapshot=snapshot,
@@ -150,6 +160,7 @@ def decide(
 
 
 def cleanup(db: Database, clock: datetime) -> None:
+    db.execute(events.delete().where(events.c.purge_after <= clock))
     cutoff = clock - timedelta(days=7)
     db.execute(
         versions.delete().where(

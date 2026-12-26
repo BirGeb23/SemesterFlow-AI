@@ -94,19 +94,19 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 ## Phase 6 — Academic Recovery Mode
 
-**Depends on** Phase 5. Planning only after merge verification. Implementation requires separate approval.
+**Depends on** Phase 5. **Complete on merge of [PR #9](https://github.com/BirGeb23/SemesterFlow-AI/pull/9).** The owner personally tested and formally approved [Academic Recovery Mode](docs/phase-6.md). The synchronized verification passed 52/52.
 
-- [ ] Revalidate the exact recovery proposal against the latest academic state inside the activation transaction. A previous risk assessment cannot authorize activation. Reject stale proposals and require a new review.
+- [x] Revalidate the exact recovery proposal against the latest academic state inside the activation transaction. A previous risk assessment cannot authorize activation. Reject stale proposals and require a new review.
 
-- [ ] Capture disruptions, recalculate unfinished work, preserve valid locks, compare versions and support rejection or activation.
-- [ ] Test missed sessions, illness-related lost time, changed deadlines, effort revisions and impossible recovery with Pytest and Playwright (FR-REC-01, FR-REC-02, FR-REC-03, FR-REC-04).
-- [ ] Extend the Phase 4 Playwright journey. Log partial work, miss a session, reduce availability, preview a recovery, compare risks, reject, regenerate, approve and reload. Verify the new version and identical recorded progress without Gemini.
+- [x] Capture disruptions, recalculate unfinished work, preserve valid locks, compare versions and support rejection or activation.
+- [x] Test missed sessions, illness-related lost time, changed deadlines, effort revisions and impossible recovery with Pytest and Playwright (FR-REC-01, FR-REC-02, FR-REC-03, FR-REC-04).
+- [x] Extend the Phase 4 Playwright journey. Log partial work, miss a session, reduce availability, preview a recovery, compare risks, reject, regenerate, approve and reload. Verify the new version and identical recorded progress without Gemini.
 
 **Pass** — All disruption fixtures preserve progress, protected time and valid locks. Reject changes no active plan. Applying twice produces one replacement. Every shortfall is visible in the comparison.
 
 ## Phase 7 — Verified AI assistance
 
-**Depends on** Phase 6. Before provider integration review Gemini model selection, usage limits and data processing terms. Define upload bounds and temporary data expiry.
+**Depends on** Phase 6. Planning only after successful merge verification. Implementation and live provider tests require separate authorization. Before provider integration review Gemini model selection, usage limits and data processing terms. Define upload bounds and temporary data expiry.
 
 - [ ] Add text and PDF ingestion, Gemini adapter, candidate review, decomposition and editable estimates.
 - [ ] Use synthetic syllabi and mocked model outputs to test malformed input, prompt injection, duplicates, ambiguity, corrections, provider outage and cleanup (FR-IMPORT-01, FR-IMPORT-02, FR-AI-01, NFR-UPLOAD-01, NFR-MODEL-01, NFR-DISCLOSE-01).

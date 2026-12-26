@@ -53,7 +53,7 @@ const labels: Record<string, string> = {
   review: "Needs review",
   empty: "No open work",
 };
-const why: Record<string, string> = {
+export const why: Record<string, string> = {
   missing_availability: "Add study availability before assessing capacity.",
   outside_coverage: "Your availability rules do not cover these dates.",
   partial_record:
@@ -166,6 +166,13 @@ export function Risk({
       <small>
         All courses · {r.start_date} – {r.end_date} · {r.timezone}
       </small>
+      {!detail &&
+        r.active_version &&
+        (r.needs_review || r.urgency !== "low") && (
+          <p>
+            <Link href="/schedule#recovery">Review recovery options →</Link>
+          </p>
+        )}
       {r.records.length === 0 ? (
         <p>Add coursework to check your deadlines.</p>
       ) : (

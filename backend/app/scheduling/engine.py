@@ -281,6 +281,8 @@ def allocate(
                     cap[d] = min(s.cap - used[d], cap[d] + size)
                     for old in favorites.get(k, ()):
                         candidates += 1
+                        if candidates > 2000000:
+                            raise Review("Reduce the recovery horizon.")
                         n = old.end - old.start
                         if (
                             a <= old.start

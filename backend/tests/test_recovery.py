@@ -93,3 +93,82 @@ def test_minute_search() -> None:
             assert "".join(cells) in valid
             assert m["fixed"] == int(lock)
             assert m["placed"] + m["fixed"] + m["gap"] == x + y
+
+
+def test_existing_populations() -> None:
+    from test_schedule_engine import pair
+
+    full = limited = replayed = 0
+    for u, v, c in product(range(25, 66, 5), range(25, 66, 5), (90, 105, 135)):
+        if u >= v or u + 10 + v > 130:
+            continue
+        s = replace(pair(u, v), cap=c)
+        old = (Session(X, X + u, "a"), Session(X + u + 10, X + 10 + v, "a"))
+        risk = assess(s)
+        options = compare(s, old, risk)
+        if c < u + v:
+            limited += 1
+            assert risk["minimum_shortage"] == u + v - c
+        else:
+            full += 1
+            assert any(p.state == "complete" for _, p in options)
+            if (u, v) in {(25, 50), (25, 55), (25, 60), (25, 65), (30, 60), (30, 65)}:
+                replayed += 1
+                assert risk["minimum_shortage"] == 0
+    assert (full, limited, replayed) == (85, 20, 17)
+
+
+def test_unknown_and_deadline() -> None:
+    s = replace(
+        base,
+        tasks=(
+            replace(a, minutes=90, due=X + 60),
+            Task("b", "b", None, X + 130),
+            Task("c", "c", 25, X - 65),
+        ),
+    )
+    risk = assess(s)
+    stats, p = compare(s, (), risk)[0]
+    assert stats["gap"] == risk["minimum_shortage"] == 30
+    assert p.unknown == 1 and stats["partial"]
+    assert "passed deadline" in p.balances[2].reasons
+
+
+def test_prerequisite_and_running() -> None:
+    s = replace(
+        base,
+        tasks=(replace(a, minutes=60), Task("b", "a", 60, X + 130, requires=("a",))),
+    )
+    for _, p in compare(s, (Session(X, X + 60, "b"),), assess(s)):
+        assert [b.task for b in p.sessions] == ["a", "b"]
+    from datetime import timedelta
+
+    s = replace(
+        base,
+        tasks=(replace(a, minutes=100),),
+        reservations=(Session(X, X + 60, "a", True),),
+        clock=base.clock + timedelta(minutes=80, seconds=30),
+    )
+    m = compare(s, (), assess(s))[0][0]
+    assert (m["fixed"], m["placed"], m["gap"]) == (40, 60, 0)
+
+
+def test_real_deadline_tradeoff() -> None:
+    s = replace(
+        base,
+        tasks=(Task("a", "a", 25, X + 30), Task("b", "b", 60, X + 65)),
+        intervals=(Span(X, X + 30), Span(X + 40, X + 65)),
+    )
+    old = (Session(X, X + 30, "b"),)
+    options = compare(s, old, assess(s))
+    assert [(m["strategy"], m["prefixes"]) for m, p in options] == [
+        ("deadlines", [0, 35]),
+        ("routine", [25, 30]),
+    ]
+    for m, p in options:
+        slots = {(b.task, i) for b in p.sessions for i in range(b.start, b.end)}
+        previous = {("b", i) for i in range(X, X + 30)}
+        assert m["retained"] == len(previous & slots)
+        assert m["moved"] == min(
+            len(previous - slots), len({x for x in slots - previous if x[0] == "b"})
+        )

@@ -54,13 +54,20 @@ def context(repo: Store, s: Snapshot) -> tuple[Row, tuple[Session, ...], Row]:
         raise Review("Create or reload your active schedule first.")
     info = view(repo, active, s.clock)
     old = blocks(info)
+    end = boundaries(s)[-1]
+    outside = [asdict(b) for b in old if b.end > end]
     risk = risks(repo, s.clock, Scope(days=s.days))
-    if risk["coverage"] in ("partial_record", "ambiguous_time", "reservation_conflict"):
+    if not outside and risk["coverage"] in (
+        "partial_record",
+        "ambiguous_time",
+        "reservation_conflict",
+    ):
         raise Review("Review time precision, time zone or conflicting locks.")
+    assignments = {t.assignment for t in s.tasks}
     actual = sum(
         a["actual_minutes"]
         for a in workspace(repo)["assignments"]
-        if str(a["id"]) in {t.assignment for t in s.tasks}
+        if str(a["id"]) in assignments
     )
     summary = {
         k: risk[k]
@@ -84,11 +91,13 @@ def context(repo: Store, s: Snapshot) -> tuple[Row, tuple[Session, ...], Row]:
             {k: v for k, v in item.items() if k != "remaining_minutes"}
             for item in risk[group]
         ]
+    # Rank only comparable current options. Staleness describes the old plan.
+    summary["reasons"] = [r for r in risk["reasons"] if r != "stale_plan"]
     summary.update(
         actual=actual,
         old=[asdict(b) for b in old],
         baseline_stale=info["stale"],
-        outside=[asdict(b) for b in old if b.end > boundaries(s)[-1]],
+        outside=outside,
     )
     return jsonable_encoder(summary), old, risk
 
@@ -136,6 +145,8 @@ def preview(repo: Store, key: Key, data: Request, now: Clock) -> Row:
             [now + timedelta(minutes=30), instant(boundaries(s)[1])]
             + [instant(b.start) for b in old if instant(b.start) > now]
         )
+        if any(b.start <= minute(now) < b.end for b in old):
+            expiry = min(expiry, instant(minute(now) + 1))
         options = []
         for stats, p in choices:
             row = plans.store(repo, s, p, uuid4(), body, event_id, stats["strategy"])
@@ -143,7 +154,7 @@ def preview(repo: Store, key: Key, data: Request, now: Clock) -> Row:
             options.append(
                 dict(**stats, id=str(row["id"]), content=row["content_digest"])
             )
-        # All siblings expire together, including the owner's opportunity to keep them.
+        # Keep sibling retention aligned with the earliest group expiry.
         repo.db.execute(
             versions.update()
             .where(versions.c.event_id == event_id)

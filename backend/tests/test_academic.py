@@ -743,6 +743,16 @@ def test_lock_outside_requested_horizon(api: Client) -> None:
     session = "study-sessions/" + p["sessions"][0]["id"]
     api.send_data(session, dict(locked=True, revision=1), "PATCH", 200)
     api.send_data("schedules/generate", dict(days=1), status=409)
+    blocked = api.send_data(
+        "recovery/preview",
+        dict(
+            base_id=p["id"],
+            revision=api.read("revision"),
+            reason="availability",
+            days=1,
+        ),
+    )
+    assert not blocked["options"] and blocked["summary"]["outside"][0]["fixed"]
     api.send_data(session, dict(locked=False, revision=2), "PATCH", 200)
     assert generate_plan(api)["result"]["state"] == "blocked"
 
@@ -881,3 +891,37 @@ def test_recovery_reject(api: Client) -> None:
     api.send_data(url + "/reject", dict(digest=e["digest"]), status=200)
     assert api.read("schedules/current")["id"] == e["base_id"]
     assert api.read(path)["known_minutes"] == 200
+
+
+def test_recovery_stale_or_tampered(api: Client) -> None:
+    _, e = recovery(api)
+    url = "recovery/" + e["id"] + "/apply"
+    choice = dict(
+        digest=e["digest"], option_id=e["options"][0]["id"], acknowledge_partial=True
+    )
+    api.send_data(url, dict(choice, digest="0" * 64), status=409)
+    api.send_data(url, dict(choice, sessions=[]), status=422)
+    api.send_data(url, choice, other=True, status=404)
+    api.app.dependency_overrides[plan_clock] = lambda: fixed + timedelta(minutes=30)
+    api.send_data(url, choice, status=409)
+    assert api.read("schedules/current")["id"] == e["base_id"]
+
+
+def test_recovery_elapsed_partial_log(api: Client) -> None:
+    path = schedule_setup(api)
+    p = generate_plan(api)
+    decide(api, p)
+    api.app.dependency_overrides[plan_clock] = lambda: fixed + timedelta(minutes=80)
+    log_work(api, path, 20)
+    body = dict(base_id=p["id"], revision=api.read("revision"), reason="missed", days=1)
+    e = api.send_data("recovery/preview", body)
+    assert e["summary"]["actual"] == 20
+    item = e["options"][0]
+    assert item["fixed"] == 40 and item["placed"] == 60
+    api.app.dependency_overrides[plan_clock] = lambda: fixed + timedelta(minutes=81)
+    api.send_data(
+        "recovery/" + e["id"] + "/apply",
+        dict(option_id=item["id"], digest=e["digest"]),
+        status=409,
+    )
+    assert api.read(path)["actual_minutes"] == 20

@@ -22,8 +22,40 @@ from sqlalchemy import (
 from app.db.academic import record
 from app.db.models import Base
 
+events = record(
+    "recovery_events",
+    Column("base_id", Uuid, nullable=False),
+    Column("evidence", JSON, nullable=False),
+    Column("digest", String(64), nullable=False),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
+    Column("decision_key", Uuid),
+    Column("decision_hash", String(64)),
+    Column("receipt", JSON(none_as_null=True)),
+    Column("purge_after", DateTime(timezone=True)),
+    UniqueConstraint("user_id", "decision_key"),
+    ForeignKeyConstraint(
+        ["user_id", "base_id"],
+        ["schedule_versions.user_id", "schedule_versions.id"],
+        use_alter=True,
+        name="fk_recovery_base",
+        deferrable=True,
+        initially="DEFERRED",
+    ),
+)
+
 versions = record(
     "schedule_versions",
+    Column("event_id", Uuid),
+    Column("strategy", String(12)),
+    ForeignKeyConstraint(
+        ["user_id", "event_id"],
+        ["recovery_events.user_id", "recovery_events.id"],
+        name="fk_recovery_option",
+        deferrable=True,
+        initially="DEFERRED",
+    ),
+    UniqueConstraint("event_id", "strategy", name="uq_strategy"),
+    CheckConstraint("(event_id IS NULL) = (strategy IS NULL)"),
     Column("state", String(16), nullable=False, server_default="draft"),
     Column("base_id", Uuid),
     Column("planning_revision", Integer, nullable=False),

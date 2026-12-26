@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.v1.academic import router
 from app.api.v1.availability import router as availability_router
 from app.api.v1.identity import DB, current
+from app.api.v1.recovery import router as recovery_router
 from app.api.v1.risks import router as risk_router
 from app.api.v1.schedule import clock as plan_clock
 from app.api.v1.schedule import router as schedule_router
@@ -67,6 +68,7 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[Client]:
     app.include_router(availability_router)
     app.include_router(schedule_router)
     app.include_router(risk_router)
+    app.include_router(recovery_router)
     ids = [uuid4(), uuid4()]
 
     def principal(request: Request, db: DB) -> tuple[User, AuthSession]:
@@ -801,3 +803,81 @@ def test_risk_threshold(api: Client, minutes: int, level: str) -> None:
     schedule_setup(api, minutes)
     decide(api, generate_plan(api))
     assert api.read("risks?days=1")["urgency"] == level
+
+
+def recovery(api: Client) -> tuple[str, Row]:
+    path = schedule_setup(api, 60)
+    p = generate_plan(api)
+    decide(api, p)
+    change(api, path, remaining_estimate_minutes=180)
+    body = dict(base_id=p["id"], revision=api.read("revision"), reason="effort", days=1)
+    key = str(uuid4())
+    event = api.send_data("recovery/preview", body, key=key)
+    assert event == api.send_data("recovery/preview", body, key=key)
+    assert event["summary"]["minimum_shortage"] == 60
+    return path, event
+
+
+def test_recovery_apply(api: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    path, e = recovery(api)
+    url = "recovery/" + e["id"]
+    api.read(url, other=True, status=404)
+    item = e["options"][0]
+    for route in ("activate", "reject"):
+        decide(api, dict(id=item["id"], digest=item["content"]), route, 409)
+    body = dict(option_id=item["id"], digest=e["digest"])
+    api.send_data(url + "/apply", body, status=409)
+    body["acknowledge_partial"] = True
+    original = plans.decide
+
+    def fail(*args: Any) -> None:
+        original(*args)
+        raise RuntimeError("Rollback")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(plans, "decide", fail)
+        with pytest.raises(RuntimeError):
+            api.send_data(url + "/apply", body)
+    assert api.read("schedules/current")["id"] == e["base_id"]
+
+    def submit(key: str) -> int:
+        return int(
+            api.post(
+                url + "/apply", json=body, headers={"Idempotency-Key": key}
+            ).status_code
+        )
+
+    keys = [str(uuid4()), str(uuid4())]
+    with ThreadPoolExecutor(2) as pool:
+        states = list(pool.map(submit, keys))
+    assert sorted(states) == [200, 409]
+    assert (
+        api.send_data(url + "/apply", body, status=200, key=keys[states.index(200)])
+        == api.read(url)["receipt"]
+    )
+    assert api.read("schedules/current")["id"] == item["id"]
+    change(api, path, remaining_estimate_minutes=100)
+    with Session(api.app.state.engine) as db:
+        plans.cleanup(db, fixed + timedelta(days=9))
+        db.commit()
+    assert api.read(url)["options"] == e["options"]
+
+
+def test_recovery_reject(api: Client) -> None:
+    path, e = recovery(api)
+    url = "recovery/" + e["id"]
+    change(api, path, remaining_estimate_minutes=200)
+    api.send_data(
+        url + "/apply",
+        dict(
+            option_id=e["options"][0]["id"],
+            digest=e["digest"],
+            acknowledge_partial=True,
+        ),
+        status=409,
+    )
+    api.send_data(url + "/reject", dict(digest=e["digest"]), status=200)
+    assert api.read("schedules/current")["id"] == e["base_id"]
+    assert api.read(path)["known_minutes"] == 200

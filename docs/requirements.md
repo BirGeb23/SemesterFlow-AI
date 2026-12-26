@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Architecture](architecture.md) · [Phase gates](../PLANS.md)
 
-**Status** — Acceptance contract. Phase 1 and Phase 2 verification is tracked in [PLANS.md](../PLANS.md). Product outcomes remain unmeasured.
+**Status** — Acceptance contract. Phase 1 and Phase 2 verification is tracked in [PLANS.md](../PLANS.md). [Phase 6 evidence and open browser gate](phase-6.md) cover FR-REC-01 through FR-REC-04. Product outcomes remain unmeasured.
 
 SemesterFlow AI is an intelligent academic execution and recovery agent for students across universities and majors. It should reduce the time students spend coordinating coursework and help them recognize unrealistic workloads early. Academic Recovery Mode is the signature feature. Students should be able to resume work after disruption without rebuilding an entire plan or sacrificing sleep.
 

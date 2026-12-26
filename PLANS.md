@@ -94,11 +94,11 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 ## Phase 6 — Academic Recovery Mode
 
-**Depends on** Phase 5. Planning only after merge verification. Implementation requires separate approval.
+**Depends on** Phase 5. [Recovery implementation and verification](docs/phase-6.md) are under review. Repeated browser verification and owner acceptance are pending.
 
-- [ ] Revalidate the exact recovery proposal against the latest academic state inside the activation transaction. A previous risk assessment cannot authorize activation. Reject stale proposals and require a new review.
+- [x] Revalidate the exact recovery proposal against the latest academic state inside the activation transaction. A previous risk assessment cannot authorize activation. Reject stale proposals and require a new review.
 
-- [ ] Capture disruptions, recalculate unfinished work, preserve valid locks, compare versions and support rejection or activation.
+- [x] Capture disruptions, recalculate unfinished work, preserve valid locks, compare versions and support rejection or activation.
 - [ ] Test missed sessions, illness-related lost time, changed deadlines, effort revisions and impossible recovery with Pytest and Playwright (FR-REC-01, FR-REC-02, FR-REC-03, FR-REC-04).
 - [ ] Extend the Phase 4 Playwright journey. Log partial work, miss a session, reduce availability, preview a recovery, compare risks, reject, regenerate, approve and reload. Verify the new version and identical recorded progress without Gemini.
 

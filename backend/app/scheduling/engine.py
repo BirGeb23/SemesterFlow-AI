@@ -61,7 +61,9 @@ def trim(
     return lo, hi
 
 
-def allocate(s: Snapshot) -> Proposal:
+def allocate(
+    s: Snapshot, *, routine: tuple[Session, ...] = (), protect: bool = False
+) -> Proposal:
     bounds = boundaries(s)
     now = minute(s.clock)
     first = minute(s.clock, True) + 10
@@ -73,7 +75,9 @@ def allocate(s: Snapshot) -> Proposal:
     if len(tasks) != len(s.tasks):
         raise Review("Duplicate task identity.")
     try:
-        TopologicalSorter({t.key: t.requires for t in s.tasks}).prepare()
+        order = tuple(
+            TopologicalSorter({t.key: t.requires for t in s.tasks}).static_order()
+        )
     except CycleError:
         raise Review("Correct cyclic prerequisites.") from None
     for t in s.tasks:
@@ -107,6 +111,15 @@ def allocate(s: Snapshot) -> Proposal:
         raise Review(
             "Reserved time exceeds remaining work. Review locks or current study."
         )
+
+    effective = {k: min(latest[k], t.due or end) for k, t in tasks.items()}
+    for child in reversed(order):
+        for parent in tasks[child].requires:
+            effective[parent] = min(effective[parent], effective[child])
+    favorites: dict[str, list[Session]] = {}
+    for block in routine:
+        if not block.fixed and block.start >= first:
+            favorites.setdefault(block.task, []).append(block)
 
     def ready(t: Task) -> bool:
         return all(tasks[k].minutes is not None and not left[k] for k in t.requires)
@@ -248,6 +261,7 @@ def allocate(s: Snapshot) -> Proposal:
         while True:
             slots = gaps()
             options = []
+            preserved = []
             for k, t in tasks.items():
                 if left[k] < s.minimum or not ready(t) or t.due is None:
                     continue
@@ -265,6 +279,20 @@ def allocate(s: Snapshot) -> Proposal:
                     if size < s.minimum:
                         continue
                     cap[d] = min(s.cap - used[d], cap[d] + size)
+                    for old in favorites.get(k, ()):
+                        candidates += 1
+                        n = old.end - old.start
+                        if (
+                            a <= old.start
+                            and old.end <= min(limit, w.end)
+                            and s.minimum <= n <= min(left[k], s.maximum, size)
+                            and (n == left[k] or left[k] - n >= s.minimum)
+                            and (
+                                not any(k in child.requires for child in tasks.values())
+                                or old.start == a
+                            )
+                        ):
+                            preserved.append((effective[k], old.start, k, n))
                     if choice is None:
                         choice = (a, size)
                 if choice:
@@ -275,7 +303,15 @@ def allocate(s: Snapshot) -> Proposal:
                     )
             if not options:
                 break
-            start, slack, _, _, _, key, space = min(options)
+            if preserved:
+                _, start, key, space = min(preserved)
+                slack = 0
+            elif protect:
+                start, slack, _, _, _, key, space = min(
+                    options, key=lambda item: (effective[item[5]], item)
+                )
+            else:
+                start, slack, _, _, _, key, space = min(options)
             full = min(space, s.maximum, left[key])
             length = (
                 full if slack <= s.rest or full == left[key] else min(full, s.preferred)

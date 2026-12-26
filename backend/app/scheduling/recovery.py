@@ -88,3 +88,23 @@ def rank(option: Row) -> tuple[Any, ...]:
         option["moved"],
         option["strategy"],
     )
+
+
+def compare(
+    s: Snapshot, old: tuple[Session, ...], risk: Row
+) -> list[tuple[Row, Proposal]]:
+    from .engine import allocate
+
+    if any(b.end > boundaries(s)[-1] for b in old):
+        raise Review("Extend the horizon to cover all future sessions.")
+    choices: list[tuple[Row, Proposal]] = []
+    for name in ("routine", "deadlines"):
+        p = allocate(
+            s, routine=old if name == "routine" else (), protect=name == "deadlines"
+        )
+        stats = measure(s, old, p, risk)
+        if p.state in ("complete", "partial") and not any(
+            other.sessions == p.sessions for _, other in choices
+        ):
+            choices.append((dict(stats, strategy=name), p))
+    return sorted(choices, key=lambda pair: rank(pair[0]))

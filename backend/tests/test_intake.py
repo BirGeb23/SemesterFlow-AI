@@ -76,3 +76,66 @@ def test_untrusted() -> None:
         mock.extract(blocks, "rate")
     with pytest.raises(HTTPException):
         mock.extract(blocks, "safety")
+
+
+def test_middleware() -> None:
+    from uuid import uuid4
+
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    path = f"/api/v1/syllabus-imports/{uuid4()}/content"
+    with TestClient(create_app()) as client:
+        for headers in (
+            {"content-length": "-1"},
+            {"content-length": "bad"},
+            {"content-encoding": "gzip"},
+            {"transfer-encoding": "chunked"},
+        ):
+            assert client.put(path, content=b"x", headers=headers).status_code == 413
+        for sub in ("", "/", "/other"):
+            r = client.put(path + sub, content=b"a" * 8193)
+            assert r.status_code == (404 if not sub else 413)
+            assert r.headers["cache-control"] == "no-store"
+
+
+def test_stream_mismatch() -> None:
+    import asyncio
+
+    from starlette.requests import Request
+
+    from app.services.intake import receive
+
+    async def chunk() -> dict[str, object]:
+        return {"type": "http.request", "body": b"123", "more_body": False}
+
+    for size in (b"2", b"4"):
+        req = Request(
+            {
+                "type": "http",
+                "headers": [
+                    (b"content-type", b"text/plain"),
+                    (b"content-length", size),
+                ],
+            },
+            receive=chunk,
+        )
+        with pytest.raises(HTTPException):
+            asyncio.run(receive(req))
+
+
+def test_vault() -> None:
+    from datetime import UTC, datetime, timedelta
+    from uuid import uuid4
+
+    from app.services.intake import discard, passages, remember
+
+    owner, id = uuid4(), uuid4()
+    now = datetime.now(UTC)
+    remember(owner, id, prepare(b"synthetic"), now + timedelta(minutes=1), now)
+    with pytest.raises(HTTPException):
+        passages(uuid4(), id)
+    discard(owner)
+    with pytest.raises(HTTPException):
+        passages(owner, id)

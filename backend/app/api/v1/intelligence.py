@@ -110,7 +110,9 @@ def disclosure(repo: Store, row: Row, blocks: tuple[intake.Block, ...]) -> Row:
             request=request,
         )
     )
-    return dict(request=request, digest=digest, slots=slots(repo))
+    return dict(
+        request=request, digest=digest, slots=slots(repo), expires=row["expires_at"]
+    )
 
 
 @router.put("/syllabus-imports/{id}/content")
@@ -118,7 +120,15 @@ async def upload(repo: Store, id: UUID, key: Key, request: Request) -> Row:
     row = check(repo.get(imports, id))
     owner, rev = repo.user.id, repo.user.planning_revision
     repo.db.commit()
-    blocks = intake.prepare(await intake.receive(request))
+    import anyio
+
+    try:
+        with anyio.fail_after(10):
+            raw = await intake.receive(request)
+    except TimeoutError:
+        raise HTTPException(408, "Paste timed out. Start again.") from None
+    blocks = await anyio.to_thread.run_sync(intake.prepare, raw)
+    del raw
     relock(repo, owner, rev)
     row = check(repo.get(imports, id))
     target(repo, row)
@@ -191,7 +201,11 @@ def inspect_items(repo: Store, p: Row) -> list[Row]:
                         else "Likely duplicate"
                     )
                     break
-        result.append(dict(item, issue=issue, existing=match))
+        past = bool(
+            item["deadline"]
+            and Deadline.model_validate(item["deadline"]).instant() < now()
+        )
+        result.append(dict(item, issue=issue, existing=match, past=past))
     return result
 
 
@@ -204,6 +218,7 @@ def view(repo: Store, p: Row) -> Row:
         id=p["id"],
         revision=p["revision"],
         operation=p["operation"],
+        expires=p["expires_at"],
         digest=fingerprint(
             dict(
                 owner=repo.user.id,
@@ -323,6 +338,8 @@ def correct(repo: Store, id: UUID, line: int, data: Correction) -> Row:
         )
     else:
         raise conflict("Provide an explicit deadline and title.")
+    if not rows:
+        body.pop("source", None)
     return view(repo, change(repo, proposals, p, payload=body))
 
 

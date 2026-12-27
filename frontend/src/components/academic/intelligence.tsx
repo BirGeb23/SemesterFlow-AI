@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { api, message } from "@/lib/identity";
 import type { Assignment } from "@/lib/academic";
@@ -19,6 +19,7 @@ type Item = {
   deadline?: Deadline;
   corrected: boolean;
   issue?: string;
+  past?: boolean;
   existing?: { id: string; due: string | null };
 };
 type Step = {
@@ -28,6 +29,7 @@ type Step = {
   after: number[];
 };
 type Review = {
+  expires?: string;
   id: string;
   digest: string;
   revision: number;
@@ -44,6 +46,7 @@ type Review = {
   operation: string;
 };
 type Preview = {
+  expires?: string;
   request: { blocks: { line: number; text: string }[] };
   digest: string;
   slots: number;
@@ -81,15 +84,33 @@ export function Intelligence({
     [preview, setPreview] = useState<Preview>(),
     [review, setReview] = useState<Review>(),
     [selected, select] = useState<number[]>([]),
+    [dirty, setDirty] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   function show(p?: Review) {
+    setDirty(false);
     setReview(p);
     select([]);
     setPreview(undefined);
     setText("");
   }
+  const expiry = preview?.expires ?? review?.expires;
+  useEffect(() => {
+    if (!expiry) return;
+    const timer = window.setTimeout(
+      () => {
+        setReview(undefined);
+        select([]);
+        setText("");
+        setRoute("");
+        setPreview(undefined);
+        setError("Review expired. Start again.");
+      },
+      Math.max(0, Date.parse(expiry) - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [expiry]);
   async function run(fn: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -103,6 +124,10 @@ export function Intelligence({
     }
   }
   async function prepare() {
+    if (route) {
+      await send(route, {}, "DELETE");
+      setRoute("");
+    }
     const intent = await send<{ id: string }>("syllabus-imports", {
       course_id: course,
       assignment_id: a?.id,
@@ -123,6 +148,10 @@ export function Intelligence({
   }
   async function assist(operation: string) {
     if (!a) return;
+    if (route) {
+      await send(route, {}, "DELETE");
+      setRoute("");
+    }
     show(
       await send("assignments/" + a.id + "/" + operation, {
         revision: a.revision,
@@ -210,7 +239,9 @@ export function Intelligence({
             <p>
               Check every line. Automatic redaction can miss sensitive details.
               Edit to remove irrelevant lines before consenting. This preview
-              expires within 30 minutes.
+              expires within 30 minutes. Simulated review excerpts expire within
+              24 hours. Discard deletes the draft. Confirmed records keep their
+              origin.
             </p>
             <pre>{JSON.stringify(preview.request, null, 2)}</pre>
             <button onClick={() => run(() => cancel(true))}>
@@ -257,6 +288,7 @@ export function Intelligence({
                     {due(x.deadline)}
                   </p>
                 )}
+                {x.past && <p>Past deadline · original date retained</p>}
                 {x.issue ? (
                   <p>{x.issue}</p>
                 ) : (
@@ -285,6 +317,7 @@ export function Intelligence({
                   <details>
                     <summary>Correct line {x.line}</summary>
                     <form
+                      onChange={() => setDirty(true)}
                       onSubmit={(e) => {
                         e.preventDefault();
                         const { title, day, clock, zone, fold } =
@@ -372,6 +405,12 @@ export function Intelligence({
                 </button>
               </article>
             ))}
+            {dirty && (
+              <p role="status">
+                Save corrections or reject the edited line before confirming.
+                Saving resets all unsaved edits and selections.
+              </p>
+            )}
             <h3>Create {chosen.length} assignments</h3>
             {chosen.map((x) => (
               <p key={x.line}>
@@ -393,7 +432,9 @@ export function Intelligence({
                 </p>
                 <button
                   disabled={
-                    !chosen.length || chosen.length > Math.min(p.slots, 10)
+                    dirty ||
+                    !chosen.length ||
+                    chosen.length > Math.min(p.slots, 10)
                   }
                   onClick={() => run(() => approve())}
                 >

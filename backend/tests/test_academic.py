@@ -1070,3 +1070,116 @@ def test_assisted(api: Client) -> None:
         and len(a["subtasks"][2]["prerequisites"]) == 2
     )
     api.send_data(path + "/estimate", data, status=409)
+
+
+def test_import_limit_and_reconfirmation(api: Client) -> None:
+    path = task(api)
+    course = api.read(path)["course_id"]
+    for i in range(97):
+        api.send_data("assignments", dict(course_id=course, title=f"Task {i}"))
+    route, p = analyze_text(
+        api, path, "\n".join(f"Paper {i} due 2028-02-01 12:00 UTC" for i in range(3))
+    )
+    assert p["slots"] == 2
+    data = dict(version(p), selected=[1])
+    result = api.send_data(route + "/confirm", data, status=200)
+    p = result["remaining"]
+    assert p["slots"] == 1
+    api.send_data(route + "/confirm", dict(data, selected=[2]), status=409)
+    api.send_data(route + "/confirm", dict(version(p), selected=[2, 3]), status=409)
+    p = api.send_data(route + "/confirm", dict(version(p), selected=[2]), status=200)[
+        "remaining"
+    ]
+    assert p["slots"] == 0
+    api.send_data(route + "/confirm", dict(version(p), selected=[3]), status=409)
+
+
+def test_cancel_inflight(api: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.integrations import academic_mock
+    from app.services.intake import Block
+
+    route, preview = preview_text(api, task(api), "Paper due 2028-02-01 12:00 UTC")
+    original = academic_mock.simulate
+
+    def cancel(blocks: tuple[Block, ...]) -> bytes:
+        api.send_data(route, {}, "DELETE", 204)
+        return original(blocks)
+
+    monkeypatch.setattr(academic_mock, "simulate", cancel)
+    api.send_data(
+        route + "/analyze",
+        dict(consent=True, lines=[1], digest=preview["digest"]),
+        status=404,
+    )
+    api.read(route, status=404)
+
+
+def test_expired_proposal(api: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    from datetime import timedelta
+    from uuid import UUID
+
+    from app.db.intelligence import proposals
+    from app.repositories import intelligence
+
+    route, p = analyze_text(api, task(api), "Paper due 2028-02-01 12:00 UTC")
+    from app.repositories.academic import now
+
+    later = now() + timedelta(hours=25)
+    monkeypatch.setattr(intelligence, "now", lambda: later)
+    api.read(route, status=410)
+    api.send_data(route + "/confirm", dict(version(p), selected=[1]), status=410)
+    from sqlalchemy.orm import Session
+
+    with Session(api.app.state.engine) as db:
+        intelligence.purge(db, later)
+        assert not db.scalar(select(proposals.c.id).filter_by(id=UUID(p["id"])))
+        db.rollback()
+
+
+def test_assisted_balance(api: Client) -> None:
+    path = task(api)
+    log_work(api, path, 30)
+    data = dict(
+        revision=api.read(path)["revision"],
+        title="Portfolio",
+        consent=True,
+        model="gemini-3.5-flash-lite",
+        prompt="academic-1",
+    )
+    p = api.send_data(path + "/estimate", data)
+    assert p["previous"] == 150 and p["delta"] == -60
+    route = "ai-proposals/" + p["id"] + "/confirm"
+    api.send_data(route, dict(version(p), revise_balance=True), status=404, other=True)
+    api.send_data(route, dict(version(p), revise_balance=True), status=200)
+    a = api.read(path)
+    assert (
+        a["known_minutes"] == 90 and a["actual_minutes"] == 30 and not a["completed_at"]
+    )
+
+
+def test_upload_limits(api: Client) -> None:
+    path = task(api)
+    course = api.read(path)["course_id"]
+    intent = api.send_data("syllabus-imports", dict(course_id=course))
+    route = "syllabus-imports/" + intent["id"] + "/content"
+    for size, status in ((65537, 413), (65536, 200)):
+        text = (("é" * 511 + "a\n") * 64).encode()
+        assert len(text) == 65536
+        res = api.put(
+            route,
+            content=text + b"x" * (size - 65536),
+            headers={"Content-Type": "text/plain", "Idempotency-Key": str(uuid4())},
+        )
+        assert res.status_code == status
+    api.send_data(route.removesuffix("/content"), {}, "DELETE", 204)
+
+
+def test_past_deadline(api: Client) -> None:
+    route, p = analyze_text(api, task(api), "Essay due 2020-01-01 10:00 UTC")
+    assert p["items"][0]["past"]
+    result = api.send_data(
+        route + "/confirm", dict(version(p), selected=[1]), status=200
+    )
+    assert api.read("assignments/" + result["records"][0]["id"])["due_at"].startswith(
+        "2020-01-01T10:00"
+    )

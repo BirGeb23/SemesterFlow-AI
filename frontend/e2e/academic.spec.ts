@@ -705,7 +705,9 @@ test.describe("Offline academic review", () => {
       await p.getByLabel("Calendar day").fill("2027-04-03");
       await p.getByLabel("Local clock").fill("14:00");
       await p.getByLabel("IANA zone").fill("UTC");
-      await p.getByText("Save correction").click();
+      await p
+        .getByRole("button", { name: "Save correction", exact: true })
+        .click();
       await expect(p.getByText(/Student correction/)).toBeVisible();
       await expect(p.getByLabel("Select Essay")).not.toBeChecked();
     }));

@@ -637,9 +637,12 @@ test.describe("Offline academic review", () => {
   async function open(p: Page, brief = false) {
     await assignment(p);
     if (!brief) await p.getByRole("link", { name: /← Design/ }).click();
-    const summary = p.locator(".intake > summary");
-    await summary.focus();
-    await p.keyboard.press("Enter");
+    const summary = p.locator(".intake > summary").filter({
+      hasText: brief ? "Brief and effort suggestions" : "Review a syllabus",
+    });
+    await expect(summary).toBeVisible();
+    await summary.press("Enter");
+    await expect(p.locator(".intake textarea")).toBeVisible();
   }
   async function review(p: Page, value: string) {
     await p.locator(".intake textarea").fill(value);

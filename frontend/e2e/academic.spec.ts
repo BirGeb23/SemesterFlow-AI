@@ -674,7 +674,9 @@ test.describe("Offline academic review", () => {
       await open(p, true);
       await review(p, "Duration: 120 minutes");
       await expect(p.getByText(/PDF disabled/)).toBeVisible();
-      await expect(p.getByText("Reference only")).toBeVisible();
+      await expect(
+        p.getByRole("article").getByText("Reference only", { exact: true }),
+      ).toBeVisible();
       await expect(p.getByText("Confirm selected assignments")).toHaveCount(0);
     }));
   test("reject oversized and encoded proxy uploads", async ({ page: p }) => {

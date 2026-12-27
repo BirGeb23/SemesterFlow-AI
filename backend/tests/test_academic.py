@@ -1183,3 +1183,96 @@ def test_past_deadline(api: Client) -> None:
     assert api.read("assignments/" + result["records"][0]["id"])["due_at"].startswith(
         "2020-01-01T10:00"
     )
+
+
+def test_import_atomic_rollback(api: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.api.v1 import academic
+    from app.repositories.academic import conflict
+
+    path = task(api)
+    route, p = analyze_text(
+        api, path, "A due 2028-03-11 09:00 UTC\nB due 2028-03-11 10:00 UTC"
+    )
+    original = academic.create
+    before = api.read("revision")
+    calls = 0
+
+    def fail_second(*args: Any, **kwargs: Any) -> Row:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise conflict()
+        return original(*args, **kwargs)
+
+    with monkeypatch.context() as m:
+        m.setattr(academic, "create", fail_second)
+        api.send_data(route + "/confirm", dict(version(p), selected=[1, 2]), status=409)
+    assert calls == 2 and api.read("revision") == before
+    assert api.read(route)["slots"] == 99
+    assert (
+        len(
+            api.send_data(
+                route + "/confirm", dict(version(p), selected=[1, 2]), status=200
+            )["records"]
+        )
+        == 2
+    )
+
+
+def test_erased_during_analysis(api: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    from uuid import UUID
+
+    from app.db.intelligence import imports, proposals
+    from app.integrations import academic_mock
+    from app.services.intake import Block
+
+    route, preview = preview_text(api, task(api), "Paper due 2028-02-01 12:00 UTC")
+    uid = UUID(route.split("/")[1])
+    original = academic_mock.simulate
+
+    def erase(blocks: tuple[Block, ...]) -> bytes:
+        with Session(api.app.state.engine) as db:
+            owner = db.scalar(select(imports.c.user_id).where(imports.c.id == uid))
+            assert owner
+            db.execute(delete(User).where(User.id == owner))
+            db.commit()
+        return original(blocks)
+
+    monkeypatch.setattr(academic_mock, "simulate", erase)
+    api.send_data(
+        route + "/analyze",
+        dict(consent=True, lines=[1], digest=preview["digest"]),
+        status=409,
+    )
+    with Session(api.app.state.engine) as db:
+        assert not db.scalar(select(proposals.c.id).where(proposals.c.import_id == uid))
+
+
+def test_rejected_and_cleaned(api: Client) -> None:
+    from datetime import UTC, datetime, timedelta
+    from uuid import UUID
+
+    from app.db.intelligence import proposals
+    from app.repositories.intelligence import purge
+
+    route, p = analyze_text(
+        api, task(api), "Lab due 2027-05-01 10:00 UTC\nRequirement: outline"
+    )
+    result = api.send_data(
+        route + "/confirm", dict(version(p), selected=[1]), status=200
+    )
+    draft = result["remaining"]
+    assert len(draft["items"]) == 1
+    with Session(api.app.state.engine) as db:
+        purge(db, datetime.now(UTC) + timedelta(hours=25))
+        row = (
+            db.execute(select(proposals).where(proposals.c.id == UUID(p["id"])))
+            .mappings()
+            .one()
+        )
+        assert row["payload"] == {} and "outline" not in str(row["receipts"])
+        assert "extracted" in str(row["receipts"])
+        db.rollback()
+    api.send_data("ai-proposals/" + p["id"] + "/reject", version(draft), status=204)
+    api.read(route, status=404)
+    assert api.read("assignments/" + result["records"][0]["id"])["title"] == "Lab"

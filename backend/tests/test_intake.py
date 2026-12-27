@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from fastapi import HTTPException
 
@@ -139,3 +141,28 @@ def test_vault() -> None:
     discard(owner)
     with pytest.raises(HTTPException):
         passages(owner, id)
+
+
+def test_crash_leaves_no_spool(tmp_path: Path) -> None:
+    import subprocess
+    import sys
+
+    code = """
+import os
+from datetime import UTC,datetime,timedelta
+from uuid import uuid4
+from app.services.intake import remember,prepare
+now=datetime.now(UTC)
+remember(uuid4(),uuid4(),prepare(b'Synthetic'),now+timedelta(minutes=30),now)
+os._exit(17)
+"""
+    result = subprocess.run(
+        [sys.executable, "-B", "-c", code],
+        cwd=tmp_path,
+        env={
+            "PYTHONPATH": str(Path(__file__).resolve().parents[1]),
+            "TMPDIR": str(tmp_path),
+        },
+        timeout=10,
+    )
+    assert result.returncode == 17 and not list(tmp_path.iterdir())

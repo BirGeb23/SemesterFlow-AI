@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import Field, StrictBool, StrictInt
+from starlette.convertors import StringConvertor, register_url_convertor
 
 from app.api.v1 import academic, steps
 from app.api.v1.academic import Key, Store
@@ -17,7 +18,18 @@ from app.integrations import academic_mock as mock
 from app.repositories.academic import Row, conflict, fingerprint, now
 from app.repositories.intelligence import change, check, draft, relock, save
 from app.scheduling.model import Review
-from app.schemas.academic import Assignment, Deadline, Form, Revision, Title
+from app.schemas.academic import (
+    Assignment,
+    Deadline,
+    Dependencies,
+    Form,
+    Minutes,
+    Patch,
+    Revision,
+    Split,
+    Step,
+    Title,
+)
 from app.services import intake
 
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(guard)])
@@ -234,7 +246,7 @@ def analyze(repo: Store, id: UUID, data: Consent, key: Key) -> Row:
         raise conflict("Preview again before consenting.")
     intake.discard(owner, id)
     repo.db.commit()
-    facts = mock.validate_output(blocks, mock.simulate(blocks))
+    facts = mock.extract(blocks)
     items = [
         dict(
             f.model_dump(mode="json"),
@@ -359,35 +371,37 @@ def confirm(repo: Store, id: UUID, data: Approval, key: Key) -> Row:
     current = verify(repo, p, data)
     body = p["payload"]
     if not p["import_id"]:
-        raise conflict()
-    selected = [i for i in current["items"] if i["line"] in data.selected]
-    if (
-        not selected
-        or len(selected) != len(data.selected)
-        or len(selected) > current["slots"]
-        or any(i["issue"] for i in selected)
-    ):
-        raise conflict("Review selection, duplicates and the 100-task limit.")
-    records = []
-    for item in selected:
-        record = academic.create(
-            repo,
-            "assignments",
-            uuid4(),
-            Assignment(
-                course_id=UUID(body["course"]),
-                title=item["title"],
-                deadline=Deadline.model_validate(item["deadline"]),
-            ),
-        )
-        records.append(
-            dict(
-                id=str(record["id"]),
-                origin="correction" if item["corrected"] else "extracted",
+        records = apply_steps(repo, p, data)
+        remaining = False
+    else:
+        selected = [i for i in current["items"] if i["line"] in data.selected]
+        if (
+            not selected
+            or len(selected) != len(data.selected)
+            or len(selected) > current["slots"]
+            or any(i["issue"] for i in selected)
+        ):
+            raise conflict("Review selection, duplicates and the 100-task limit.")
+        records = []
+        for item in selected:
+            record = academic.create(
+                repo,
+                "assignments",
+                uuid4(),
+                Assignment(
+                    course_id=UUID(body["course"]),
+                    title=item["title"],
+                    deadline=Deadline.model_validate(item["deadline"]),
+                ),
             )
-        )
-    body["items"] = [i for i in body["items"] if i["line"] not in data.selected]
-    remaining = bool(body["items"])
+            records.append(
+                dict(
+                    id=str(record["id"]),
+                    origin="correction" if item["corrected"] else "extracted",
+                )
+            )
+        body["items"] = [i for i in body["items"] if i["line"] not in data.selected]
+        remaining = bool(body["items"])
     receipts = dict(p["receipts"])
     receipts[str(key)] = dict(request=request, records=records, digest=data.digest)
     updated = change(
@@ -399,3 +413,167 @@ def confirm(repo: Store, id: UUID, data: Approval, key: Key) -> Row:
         planning_revision=repo.user.planning_revision,
     )
     return dict(records=records, remaining=view(repo, updated) if remaining else None)
+
+
+class Assist(Form):
+    revision: Revision
+    title: Title
+    consent: StrictBool
+    model: str
+    prompt: str
+
+
+class Suggestion(Form):
+    key: Revision
+    title: Title
+    minutes: Minutes | None
+    after: list[Revision] = Field(max_length=11)
+
+
+class Changes(Version):
+    suggestions: list[Suggestion] = Field(min_length=1, max_length=12)
+
+
+def eligible(repo: Store, id: UUID) -> Row:
+    a = steps.parent(repo, id)
+    if a["estimate_mode"] != "whole":
+        raise conflict("Edit existing steps manually.")
+    return academic.detail(repo, "assignments", id)
+
+
+def summary(
+    repo: Store, a: Row, op: str, rows: list[Suggestion], corrected: bool
+) -> Row:
+    seen: set[int] = set()
+    for s in rows:
+        if (
+            s.key > 12
+            or s.key in seen
+            or not set(s.after) <= seen
+            or len(set(s.after)) != len(s.after)
+        ):
+            raise conflict("Use unique keys and only earlier prerequisites.")
+        seen.add(s.key)
+    if op == "estimate" and (len(rows) != 1 or not rows[0].minutes):
+        raise conflict("Supply one remaining estimate.")
+    total = sum(s.minutes or 0 for s in rows)
+    unknown = sum(s.minutes is None for s in rows)
+    previous = None if a["unknown_count"] else a["known_minutes"]
+    return dict(
+        suggestions=[s.model_dump() for s in rows],
+        previous=previous,
+        total=total,
+        unknown=unknown,
+        delta=None if previous is None or unknown else total - previous,
+        corrected=corrected,
+        revision_at_start=a["revision"],
+        projected=100 - slots(repo) + len(rows) - 1,
+        versions=mock.VERSIONS,
+    )
+
+
+class Operation(StringConvertor):
+    regex = "estimate|decomposition"
+
+
+register_url_convertor("assist", Operation())
+
+
+@router.post("/assignments/{id}/{operation:assist}", status_code=201)
+def assist(repo: Store, id: UUID, operation: str, data: Assist, key: Key) -> Row:
+    a = eligible(repo, id)
+    request = dict(
+        owner=repo.user.id,
+        id=id,
+        operation=operation,
+        versions=mock.VERSIONS,
+        **data.model_dump(),
+    )
+    if (
+        not data.consent
+        or a["title"] != data.title
+        or a["revision"] != data.revision
+        or data.model != mock.VERSIONS["model"]
+        or data.prompt != mock.VERSIONS["prompt"]
+    ):
+        raise conflict()
+    prior = repo.replay(proposals, key, request)
+    if prior:
+        return view(repo, prior)
+    if sum(r["expires_at"] > now() for r in repo.rows(proposals)) >= 64:
+        raise HTTPException(429, "Finish another review.")
+    owner, revision = repo.user.id, repo.user.planning_revision
+    repo.db.commit()
+    rows = [Suggestion.model_validate(s) for s in mock.suggestions(operation)]
+    relock(repo, owner, revision)
+    if not 1 <= len(rows) <= 12:
+        raise conflict()
+    payload = summary(repo, eligible(repo, id), operation, rows, False)
+    return view(repo, draft(repo, key, request, operation, payload, assignment_id=id))
+
+
+@router.patch("/ai-proposals/{id}/steps")
+def revise(repo: Store, id: UUID, data: Changes) -> Row:
+    p = repo.get(proposals, id)
+    verify(repo, p, data)
+    if p["import_id"]:
+        raise conflict()
+    updated = summary(
+        repo, eligible(repo, p["assignment_id"]), p["operation"], data.suggestions, True
+    )
+    return view(repo, change(repo, proposals, p, payload=updated))
+
+
+def apply_steps(repo: Store, p: Row, data: Approval) -> list[Row]:
+    id = p["assignment_id"]
+    a = eligible(repo, id)
+    body = p["payload"]
+    rows = [Suggestion.model_validate(s) for s in body["suggestions"]]
+    if (
+        data.selected
+        or body["projected"] > 100
+        or a["revision"] != body["revision_at_start"]
+    ):
+        raise conflict()
+    if body["delta"] != 0 and not data.revise_balance:
+        raise conflict("Confirm the revised balance.")
+    if p["operation"] == "estimate":
+        academic.edit(
+            repo,
+            "assignments",
+            id,
+            Patch.model_validate(
+                dict(revision=a["revision"], remaining_estimate_minutes=rows[0].minutes)
+            ),
+        )
+        ids = [id]
+    else:
+        saved = steps.split(
+            repo,
+            id,
+            Split(
+                revision=a["revision"],
+                confirmed=True,
+                revise_balance=data.revise_balance,
+                steps=[
+                    Step(title=s.title, initial_estimate_minutes=s.minutes)
+                    for s in rows
+                ],
+            ),
+            uuid4(),
+        )
+        mapping = {s.key: r["id"] for s, r in zip(rows, saved, strict=True)}
+        for s in rows:
+            if s.after:
+                steps.replace(
+                    repo,
+                    mapping[s.key],
+                    Dependencies(
+                        revision=1, prerequisites=[mapping[k] for k in s.after]
+                    ),
+                )
+        ids = list(mapping.values())
+    return [
+        dict(id=str(k), origin="correction" if body["corrected"] else "suggestion")
+        for k in ids
+    ]

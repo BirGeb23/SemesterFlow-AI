@@ -113,3 +113,35 @@ def validate_output(blocks: tuple[Block, ...], payload: bytes) -> list[Fact]:
 
 def live() -> None:
     raise RuntimeError("Provider access disabled.")
+
+
+def suggestions(operation: str) -> list[dict[str, object]]:
+    if operation == "estimate":
+        return [dict(key=1, title="Remaining effort", minutes=90, after=[])]
+    return [
+        dict(key=i, title=title, minutes=minutes, after=[])
+        for i, (title, minutes) in enumerate(
+            [
+                ("Outline requirements and list deliverables", 15),
+                ("Prepare a first draft for review", 60),
+                ("Check the draft against each requirement", 15),
+            ],
+            1,
+        )
+    ]
+
+
+def extract(
+    blocks: tuple[Block, ...],
+    failure: Literal["safety", "rate", "timeout"] | None = None,
+) -> list[Fact]:
+    # Exactly one local attempt. No network fallback or retry on unknown outcomes.
+    if failure:
+        raise HTTPException(
+            {"safety": 422, "rate": 429, "timeout": 504}[failure],
+            "Simulation unavailable. Use manual entry.",
+        )
+    try:
+        return validate_output(blocks, simulate(blocks))
+    except (ValidationError, TimeoutError):
+        raise HTTPException(422, "Simulation incomplete. Review manually.") from None

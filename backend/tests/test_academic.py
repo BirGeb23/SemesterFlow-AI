@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session
 from app.api.v1.academic import router
 from app.api.v1.availability import router as availability_router
 from app.api.v1.identity import DB, current
-from app.api.v1.recovery import router as recovery_router
 from app.api.v1.intelligence import router as intelligence_router
+from app.api.v1.recovery import router as recovery_router
 from app.api.v1.risks import router as risk_router
 from app.api.v1.schedule import clock as plan_clock
 from app.api.v1.schedule import router as schedule_router
@@ -991,7 +991,10 @@ def version(p: Row) -> Row:
 def test_import_review(api: Client) -> None:
     path = task(api)
     before = api.read("revision")
-    text = "Essay due 2028-03-12 13:00 UTC\nLab due May 2\nCategory: Projects 30%\nPortfolio due 2028-01-02 13:00 UTC"
+    text = (
+        "Essay due 2028-03-12 13:00 UTC\nLab due May 2\nCategory: Projects 30%\n"
+        "Portfolio due 2028-01-02 13:00 UTC"
+    )
     route, p = analyze_text(api, path, text)
     api.read(route, True, 404)
     assert api.read(route)["total"] == 4 and p["slots"] == 99
@@ -1035,3 +1038,35 @@ def test_cancel_and_stale(api: Client) -> None:
     route, p = analyze_text(api, path, "Essay due 2028-03-12 13:00 UTC")
     api.send_data(path, dict(revision=1, title="Edited"), "PATCH", 200)
     api.send_data(route + "/confirm", dict(version(p), selected=[1]), status=409)
+
+
+def test_assisted(api: Client) -> None:
+    path = task(api)
+    data = dict(
+        revision=1,
+        title="Portfolio",
+        consent=True,
+        model="gemini-3.5-flash-lite",
+        prompt="academic-1",
+    )
+    p = api.send_data(path + "/decomposition", data)
+    assert p["total"] == 90 and p["delta"] == -90
+    route = "ai-proposals/" + p["id"]
+    api.send_data(route + "/confirm", version(p), status=409)
+    rows = p["suggestions"]
+    rows[0]["after"] = [2]
+    api.send_data(route + "/steps", dict(version(p), suggestions=rows), "PATCH", 409)
+    rows[0].update(after=[], minutes=None)
+    rows[2]["after"] = [1, 2]
+    p = api.send_data(
+        route + "/steps", dict(version(p), suggestions=rows), "PATCH", 200
+    )
+    assert p["unknown"] == 1
+    api.send_data(route + "/confirm", dict(version(p), revise_balance=True), status=200)
+    a = api.read(path)
+    assert (
+        a["actual_minutes"] == 0
+        and a["known_minutes"] == 75
+        and len(a["subtasks"][2]["prerequisites"]) == 2
+    )
+    api.send_data(path + "/estimate", data, status=409)

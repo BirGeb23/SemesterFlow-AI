@@ -13,6 +13,7 @@ from app.api.v1.academic import router
 from app.api.v1.availability import router as availability_router
 from app.api.v1.identity import DB, current
 from app.api.v1.recovery import router as recovery_router
+from app.api.v1.intelligence import router as intelligence_router
 from app.api.v1.risks import router as risk_router
 from app.api.v1.schedule import clock as plan_clock
 from app.api.v1.schedule import router as schedule_router
@@ -69,6 +70,7 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[Client]:
     app.include_router(schedule_router)
     app.include_router(risk_router)
     app.include_router(recovery_router)
+    app.include_router(intelligence_router)
     ids = [uuid4(), uuid4()]
 
     def principal(request: Request, db: DB) -> tuple[User, AuthSession]:
@@ -957,3 +959,79 @@ def test_recovery_two_options_retained(api: Client) -> None:
     history = api.read(url)
     assert history["options"] == e["options"]
     assert history["receipt"]["selected"] == first["id"]
+
+
+def preview_text(api: Client, path: str, text: str) -> tuple[str, Row]:
+    a = api.read(path)
+    intent = api.send_data("syllabus-imports", dict(course_id=a["course_id"]))
+    route = "syllabus-imports/" + intent["id"]
+    response = api.put(
+        route + "/content",
+        content=text,
+        headers={"Content-Type": "text/plain", "Idempotency-Key": str(uuid4())},
+    )
+    assert response.status_code == 200, response.text
+    return route, response.json()
+
+
+def analyze_text(api: Client, path: str, text: str) -> tuple[str, Row]:
+    route, preview = preview_text(api, path, text)
+    data = dict(
+        digest=preview["digest"],
+        consent=True,
+        lines=[b["line"] for b in preview["request"]["blocks"]],
+    )
+    return route, api.send_data(route + "/analyze", data)
+
+
+def version(p: Row) -> Row:
+    return dict(digest=p["digest"], revision=p["revision"])
+
+
+def test_import_review(api: Client) -> None:
+    path = task(api)
+    before = api.read("revision")
+    text = "Essay due 2028-03-12 13:00 UTC\nLab due May 2\nCategory: Projects 30%\nPortfolio due 2028-01-02 13:00 UTC"
+    route, p = analyze_text(api, path, text)
+    api.read(route, True, 404)
+    assert api.read(route)["total"] == 4 and p["slots"] == 99
+    assert p["items"][3]["issue"] == "Likely duplicate"
+    api.send_data(route + "/confirm", dict(version(p), selected=[1, 2]), status=409)
+    assert api.read("revision") == before
+    item = "ai-proposals/" + p["id"] + "/items/2"
+    fixed = api.send_data(
+        item,
+        dict(
+            version(p),
+            title="Lab",
+            deadline=dict(day="2028-05-02", clock="12:00", zone="UTC"),
+        ),
+        "PATCH",
+        200,
+    )
+    api.send_data(route + "/confirm", dict(version(p), selected=[1]), status=409)
+    data = dict(version(fixed), selected=[1, 2])
+    key = str(uuid4())
+    result = api.send_data(route + "/confirm", data, status=200, key=key)
+    assert [r["origin"] for r in result["records"]] == ["extracted", "correction"]
+    assert api.send_data(route + "/confirm", data, status=200, key=key)["replayed"]
+    assert api.read("revision") == before + 1
+    _, repeat = analyze_text(api, path, text)
+    assert repeat["duplicate"] and repeat["items"][0]["existing"]
+    _, revised = analyze_text(api, path, text.replace("13:00", "14:00"))
+    assert revised["items"][0]["issue"] == "Conflicting revision"
+    api.send_data(route, {}, "DELETE", 204)
+    api.read(route, status=404)
+
+
+def test_cancel_and_stale(api: Client) -> None:
+    path = task(api)
+    route, preview = preview_text(api, path, "Essay due 2028-03-12 13:00 UTC")
+    data = dict(consent=True, digest=preview["digest"], lines=[1])
+    api.send_data(route + "/analyze", dict(data, consent=False), status=409)
+    api.send_data(route + "/analyze", data, status=404, other=True)
+    api.send_data(route, {}, "DELETE", 204)
+    api.send_data(route + "/analyze", data, status=404)
+    route, p = analyze_text(api, path, "Essay due 2028-03-12 13:00 UTC")
+    api.send_data(path, dict(revision=1, title="Edited"), "PATCH", 200)
+    api.send_data(route + "/confirm", dict(version(p), selected=[1]), status=409)

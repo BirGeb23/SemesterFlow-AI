@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.api.v1.academic import router as academic_router
 from app.api.v1.availability import router as availability_router
 from app.api.v1.identity import router as identity_router
+from app.api.v1.intelligence import router as intelligence_router
 from app.api.v1.recovery import router as recovery_router
 from app.api.v1.risks import router as risk_router
 from app.api.v1.router import router
@@ -33,6 +34,9 @@ def cleanup(app: FastAPI) -> None:
 
             maintain(db, app.state.provider, datetime.now(UTC))
             clean_drafts(db, datetime.now(UTC))
+            from app.repositories.intelligence import purge
+
+            purge(db, datetime.now(UTC))
             db.commit()
     except SQLAlchemyError:
         logging.warning("Local database unavailable during identity cleanup")
@@ -41,7 +45,7 @@ def cleanup(app: FastAPI) -> None:
 async def hourly(app: FastAPI) -> None:
     while True:
         await anyio.to_thread.run_sync(cleanup, app)
-        await anyio.sleep(3600)
+        await anyio.sleep(60)
 
 
 @asynccontextmanager
@@ -80,6 +84,7 @@ def create_app() -> FastAPI:
         app.include_router(schedule_router)
         app.include_router(risk_router)
         app.include_router(recovery_router)
+        app.include_router(intelligence_router)
 
     @app.middleware("http")
     async def privacy(

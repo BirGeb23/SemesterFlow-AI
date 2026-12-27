@@ -106,7 +106,11 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 ## Phase 7 — Verified AI assistance
 
-**Depends on** Phase 6. Planning only after successful merge verification. Implementation and live provider tests require separate authorization. Before provider integration review Gemini model selection, usage limits and data processing terms. Define upload bounds and temporary data expiry.
+**Depends on** Phase 6, merged in PR #9. [Review evidence and open gates](docs/phase-7.md).
+
+- **7A** · Authorized offline work only. Verify text and brief intake, corrections, atomic confirmation, duplicate and stale rejection, workload reconciliation, erasure, reversible 0008 and 34 journeys twice. PDF remains blocked at the isolation and dependency gate.
+- **7B** · Requires separate eligibility, synthetic evaluation and spend approval. No live calls authorized.
+- **7C** · Integration acceptance requires actual model evidence and resolved eligibility. No acceptance inferred from simulated output.
 
 - [ ] Add text and PDF ingestion, Gemini adapter, candidate review, decomposition and editable estimates.
 - [ ] Use synthetic syllabi and mocked model outputs to test malformed input, prompt injection, duplicates, ambiguity, corrections, provider outage and cleanup (FR-IMPORT-01, FR-IMPORT-02, FR-AI-01, NFR-UPLOAD-01, NFR-MODEL-01, NFR-DISCLOSE-01).

@@ -1,4 +1,4 @@
-# SemesterFlow through Phase 6 on a Mac
+# SemesterFlow through Phase 7A on a Mac
 
 Use only disposable, invented accounts on a trusted, single-user computer. Read the [retention and deletion policy](privacy.md) first. No production Firebase project, key, login, Docker or paid service is required. Do not open the emulator to the network.
 
@@ -55,7 +55,7 @@ APP_ENV=test DB_TARGET=e2e uv run --frozen alembic upgrade head
 APP_ENV=development DB_TARGET=dev AUTH_MODE=emulator FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 uv run --frozen uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Expect revision 0007. The database names are semesterflow_dev, semesterflow_test and semesterflow_e2e respectively. Never downgrade the development database to test a migration. The migration test upgrades, downgrades and reapplies the revision on an empty temporary schema in semesterflow_test and rolls back. Inspect offline DDL with `uv run --frozen alembic upgrade head --sql` in backend. This does not execute it.
+Expect revision 0008. The database names are semesterflow_dev, semesterflow_test and semesterflow_e2e respectively. Never downgrade the development database to test a migration. The migration test upgrades, downgrades and reapplies the revision on an empty temporary schema in semesterflow_test and rolls back. Inspect offline DDL with `uv run --frozen alembic upgrade head --sql` in backend. This does not execute it.
 
 **Terminal D** starts Next.js.
 
@@ -136,7 +136,7 @@ PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --reporter=list,html
 npx --no-install playwright show-report
 ```
 
-Expect 119 backend passes, 27 frontend passes and 26 Playwright passes per run. Use the repeated command below for 52 executions. Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
+Expect 139 backend passes, 28 frontend passes and 34 Playwright passes per run. Use the repeated command below for 68 executions. See [offline review](phase-7.md). Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
 
 ## Repeat just the Chromium and HTTP checks
 
@@ -148,12 +148,12 @@ PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --repeat-each=2 --retries=0 --rep
 npx --no-install playwright show-report
 ```
 
-Allow about six minutes, including five 61-second pauses between authentication-heavy groups to respect the authentication limiter. Confirm a fresh timestamp and fifty-two passes without skips or retries. In particular, require the mobile account test to sign out, sign back in, restore preferences and delete the account. A previous report stopped at a nonunique text locator. The corrected test selects the exact Sign out button. Do not publish raw test artifacts.
+Allow about nine minutes, including seven 61-second pauses between authentication-heavy groups to respect the authentication limiter. Confirm a fresh timestamp and sixty-eight passes without skips or retries. In particular, require the mobile account test to sign out, sign back in, restore preferences and delete the account. A previous report stopped at a nonunique text locator. The corrected test selects the exact Sign out button. Do not publish raw test artifacts.
 
 ## Troubleshooting
 
 - If initdb reports shmget permission denied or Chromium reports MachPortRendezvousServer permission denied, use a normal permitted Mac Terminal session. Do not disable security settings. If the restriction persists, stop and consult the machine administrator.
 - A missing socket means Terminal A is down or the checkout path differs. Confirm the current directory and the server's ready message. A missing relation means the corresponding database needs its migration. Never point tests at development data.
 - The health check only verifies the API. Identity routes return 404 in the default disabled mode. Use the exact Terminal C process environment. A 503 can indicate a missing emulator or database. If registration was interrupted after Firebase accepted it, try signing in with the same synthetic credentials before retrying registration. A 429 requires waiting one minute.
-- A 403 can indicate a wrong origin or stale CSRF value. Use localhost on port 3000, refresh and reconfirm. A 202 on deletion means access has been revoked but cleanup needs another attempt. Restore both services and restart the same API to run maintenance, or leave it running for the next hourly cycle.
+- A 403 can indicate a wrong origin or stale CSRF value. Use localhost on port 3000, refresh and reconfirm. A 202 on deletion means access has been revoked but cleanup needs another attempt. Restore both services and restart the same API to run maintenance, or leave it running for the next minute of maintenance.
 - Firebase identities disappear on emulator shutdown. PostgreSQL records do not. A failed test or abrupt shutdown can leave synthetic rows. Never match an old profile by email or delete unrelated rows. Review orphaned synthetic records in the isolated database before targeted manual cleanup. Keep the emulator running during persistence checks.

@@ -196,6 +196,9 @@ def save_preferences(
 def remove(
     data: Confirmation, request: Request, principal: Principal, db: DB
 ) -> Response:
+    from app.services.intake import discard
+
+    discard(principal[0].id)
     complete = request_deletion(db, *principal, provider(request), datetime.now(UTC))
     response = Response(status_code=204 if complete else 202)
     response.delete_cookie(COOKIE)

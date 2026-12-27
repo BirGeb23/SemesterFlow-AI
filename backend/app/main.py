@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.api.v1.academic import router as academic_router
 from app.api.v1.availability import router as availability_router
 from app.api.v1.identity import router as identity_router
+from app.api.v1.intelligence import router as intelligence_router
 from app.api.v1.recovery import router as recovery_router
 from app.api.v1.risks import router as risk_router
 from app.api.v1.router import router
@@ -22,6 +23,7 @@ from app.api.v1.steps import router as step_router
 from app.core.config import Settings
 from app.db.connection import connect
 from app.integrations.firebase import Emulator, Rejected, Unavailable
+from app.services.intake import ROUTE
 from app.services.sessions import LoginLimit, maintain
 
 
@@ -32,6 +34,9 @@ def cleanup(app: FastAPI) -> None:
 
             maintain(db, app.state.provider, datetime.now(UTC))
             clean_drafts(db, datetime.now(UTC))
+            from app.repositories.intelligence import purge
+
+            purge(db, datetime.now(UTC))
             db.commit()
     except SQLAlchemyError:
         logging.warning("Local database unavailable during identity cleanup")
@@ -40,7 +45,7 @@ def cleanup(app: FastAPI) -> None:
 async def hourly(app: FastAPI) -> None:
     while True:
         await anyio.to_thread.run_sync(cleanup, app)
-        await anyio.sleep(3600)
+        await anyio.sleep(60)
 
 
 @asynccontextmanager
@@ -79,6 +84,7 @@ def create_app() -> FastAPI:
         app.include_router(schedule_router)
         app.include_router(risk_router)
         app.include_router(recovery_router)
+        app.include_router(intelligence_router)
 
     @app.middleware("http")
     async def privacy(
@@ -86,9 +92,20 @@ def create_app() -> FastAPI:
     ) -> Response:
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             size = request.headers.get("content-length", "")
-            if not size.isdigit() or len(size) > 5 or int(size) > 8192:
+            upload = request.method == "PUT" and ROUTE.fullmatch(request.url.path)
+            if (
+                not size.isascii()
+                or not size.isdecimal()
+                or len(size) > 5
+                or len(request.headers.getlist("content-length")) != 1
+                or int(size) > (65536 if upload else 8192)
+                or "content-encoding" in request.headers
+                or "transfer-encoding" in request.headers
+            ):
                 return JSONResponse(
-                    {"detail": "Expected a small request body."}, status_code=413
+                    {"detail": "Invalid request size or encoding."},
+                    status_code=413,
+                    headers={"Cache-Control": "no-store"},
                 )
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"

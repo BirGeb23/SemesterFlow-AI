@@ -1,6 +1,6 @@
 # SemesterFlow AI architecture
 
-**Local identity, academic records, scheduling and workload analysis** · [Engine, activation and data contract](phase-4.md) · [Implemented schema, API and tests](phase-3.md). [Phase 6 recovery](phase-6.md) reuses the scheduler and evidence analyzer. AI and calendar sections describe future phases.
+**Local identity, academic records, scheduling and workload analysis** · [Engine, activation and data contract](phase-4.md) · [Implemented schema, API and tests](phase-3.md). [Phase 6 recovery](phase-6.md) reuses the scheduler and evidence analyzer. [Phase 7A](phase-7.md) implements simulated text review and assisted estimates. Live AI and calendar sections describe future work.
 
 [Overview](../README.md) · [Requirements and tests](requirements.md) · [Delivery plan](../PLANS.md)
 
@@ -85,7 +85,7 @@ Use UUID primary keys, foreign keys, indexed owner and deadline lookups, nonnega
 | schedule_versions | Many per user. Draft, active, superseded or rejected, base revision, input reference, algorithm version and unallocated minutes by task. Unique active version per user. |
 | study_sessions | Many per version. Assignment, optional matching subtask, interval, stable logical reference, lock and revision. Attendance is deferred. |
 | recovery_events | Link an owner and disruption interval to the previous version and proposed replacement. Record decision and changed sessions. |
-| syllabus_imports | Many per course. Processing state, minimal review excerpts, expiry and candidate identifiers. Avoid retaining originals. |
+| syllabus_imports | Many per course. Owner-bound text intent, target IDs, source and consent fingerprints, upload key and expiry. Excerpts live on pending proposal rows. Avoid retaining originals. |
 | ai_proposals | Many per user. Typed candidate payload, optional import reference, base revision, expiry, decision and applied result reference. |
 | calendar_connections | Deferred. Owner, provider, granted scopes and reference to encrypted credentials. |
 | calendar_change_sets | Deferred. Connection, source version, exact operations, approval state, expiry and per-operation results. |
@@ -153,9 +153,11 @@ A draft may become active or rejected. Activation supersedes the prior active ve
 
 Before provider integration, review Gemini model selection, usage limits and data processing terms. Before transmission, explain the provider, purpose, fields sent, retention and deletion behavior, and offer manual entry. Keep uploaded and extracted text untrusted even when retrieved later by the agent.
 
-**Syllabus review.** Accept bounded pasted text or text-based PDF uploads. Check file signatures, size, extracted length and processing time. Isolate parsing, disable active content and remote retrieval, and delete temporary files on success or failure. Send only necessary text to Gemini as untrusted content with tools disabled. Parse into strict candidates, check source evidence, dates, units, duplicates and course ownership. Mark unclear dates for correction. Students edit, select and confirm rows before a transaction writes assignments.
+**Offline review in 0008.** The course or assignment disclosure component selects an existing target. FastAPI validates the session, Origin, CSRF and owner. Intake prepares in-memory text. The simulated adapter maps complete lines to typed evidence. Neither module opens URLs or uses provider credentials. The review service releases the owner lock while preparing or simulating, then rechecks identity, planning revision and import. Approval reuses ordinary assignment, step and dependency writes under a single transaction. The scheduler, risk analysis and recovery continue to read only saved records. See [routes, capacity and retention](phase-7.md).
 
-**Decomposition.** Gemini proposes actionable steps, dependencies and optional duration estimates. Validate types, bounds and dependency order. The backend computes totals and displays discrepancies for student review. Gemini cannot calculate authoritative remaining workload or certify feasibility.
+**Future syllabus review after approval.** Accept bounded pasted text or text-based PDF uploads. Check file signatures, size, extracted length and processing time. Isolate parsing, disable active content and remote retrieval, and delete temporary files on success or failure. Send only necessary text to Gemini as untrusted content with tools disabled. Parse into strict candidates, check source evidence, dates, units, duplicates and course ownership. Mark unclear dates for correction. Students edit, select and confirm rows before a transaction writes assignments.
+
+**Future decomposition after approval.** Gemini proposes actionable steps, dependencies and optional duration estimates. Validate types, bounds and dependency order. The backend computes totals and displays discrepancies for student review. Gemini cannot calculate authoritative remaining workload or certify feasibility.
 
 **Agent loop.** Authenticate the student, select minimal context, ask Gemini for a typed tool request, validate the allowlisted name and arguments, authorize each referenced object, invoke the service, then return a minimal typed result for explanation. Cap tool calls, retries, time and payload size. Stop safely on invalid requests or provider failure. Render authoritative numbers from service responses.
 
@@ -186,7 +188,7 @@ Use JSON under `/api/v1` with multipart PDF uploads, ISO 8601 timestamps with of
 | Constraints | GET and PUT /availability, GET and POST /commitments, PATCH and DELETE /commitments/{id} |
 | Planning | POST /schedules/generate, GET /schedules/current and /schedules/{id}, POST /schedules/{id}/activate or /reject, GET /risks |
 | Progress and recovery | Use existing assignment work logs, then POST /recovery/preview and /recovery/{id}/apply or /reject |
-| AI review | POST /syllabus-imports, GET /syllabus-imports/{id}, POST /syllabus-imports/{id}/confirm, POST /assignments/{id}/decomposition or /estimate |
+| AI review | [Implemented offline endpoints](phase-7.md) for import, content, analyze, review, steps, estimates, confirmation and rejection. |
 | Agent | POST /agent/messages, GET /ai-proposals/{id}, POST /ai-proposals/{id}/approve or /reject |
 | Calendar, deferred | GET /calendar/connect and /calendar/callback, DELETE /calendar/connection, POST /calendar/preview and /calendar/change-sets/{id}/approve or /reject |
 

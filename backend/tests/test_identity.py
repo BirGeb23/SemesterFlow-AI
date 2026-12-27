@@ -69,7 +69,7 @@ async def test_emulator_and_api(monkeypatch: pytest.MonkeyPatch, storage: str) -
                 conn.exec_driver_sql(
                     "SELECT version_num FROM alembic_version"
                 ).scalar_one()
-                == "0007"
+                == "0008"
             )
     else:
         app.state.engine.dispose()
@@ -347,7 +347,7 @@ async def test_postgres_restart_expiry_and_recovery(
                     for t in Base.metadata.tables.values()
                     if t.name not in {"users", "student_preferences", "auth_sessions"}
                 ]
-                assert len(tables) == 11
+                assert len(tables) == 13
                 for table in tables:
                     assert (
                         db.scalar(
@@ -411,6 +411,15 @@ async def populate(client: httpx.AsyncClient) -> None:
         deadline=dict(day="2027-04-15", clock="12:00", zone="UTC"),
     )
     path = "assignments/" + a["id"]
+    await add("syllabus-imports", course_id=c["id"])
+    await add(
+        path + "/estimate",
+        revision=1,
+        title="Report",
+        consent=True,
+        model="gemini-3.5-flash-lite",
+        prompt="academic-1",
+    )
     steps = await add(
         path + "/subtasks",
         revision=1,

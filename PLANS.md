@@ -106,10 +106,13 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 ## Phase 7 — Verified AI assistance
 
-**Depends on** Phase 6. Planning only after successful merge verification. Implementation and live provider tests require separate authorization. Before provider integration review Gemini model selection, usage limits and data processing terms. Define upload bounds and temporary data expiry.
+**Depends on** Phase 6, merged in PR #9. [Review evidence and open gates](docs/phase-7.md).
 
-- [ ] Add text and PDF ingestion, Gemini adapter, candidate review, decomposition and editable estimates.
-- [ ] Use synthetic syllabi and mocked model outputs to test malformed input, prompt injection, duplicates, ambiguity, corrections, provider outage and cleanup (FR-IMPORT-01, FR-IMPORT-02, FR-AI-01, NFR-UPLOAD-01, NFR-MODEL-01, NFR-DISCLOSE-01).
+- **7A · Accepted.** The owner completed personal review. Offline scope is complete effective on merge of [PR #10](https://github.com/BirGeb23/SemesterFlow-AI/pull/10). Phase 7 remains open.
+- [x] Verify simulated text and brief intake, consent, evidence, corrections, duplicates, atomic confirmation, editable steps and effort, freshness, cleanup and migration 0008. All 34 local journeys passed twice.
+- [ ] PDF ingestion is deferred and unfulfilled pending enforceable isolation and separate dependency approval.
+- [ ] **7B · Pending.** Establish provider eligibility, approve a synthetic evaluation plan and authorize any spend separately. Mock-only operation continues at $0 authorized expenditure.
+- [ ] **7C · Pending.** Require real model evidence, resolved eligibility and explicit integration acceptance. The simulated results cannot satisfy this gate.
 
 **Pass** — No unconfirmed academic writes or document-triggered tools. Only verified selected items persist once. Temporary files are removed on every tested exit path. Manual recovery works offline from Gemini.
 

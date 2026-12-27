@@ -21,7 +21,7 @@ export function message(error: unknown) {
 export async function api(
   path: string,
   method = "GET",
-  body?: object,
+  body?: object | string,
   key?: string,
 ): Promise<Response> {
   const headers = new Headers();
@@ -29,7 +29,12 @@ export async function api(
   if (method !== "GET") {
     const csrf = await (await api("auth/csrf")).json();
     headers.set("X-CSRF-Token", csrf.csrf);
-    headers.set("Content-Type", "application/json");
+    headers.set(
+      "Content-Type",
+      typeof body === "string"
+        ? "text/plain;charset=utf-8"
+        : "application/json",
+    );
   }
   const res: Response = await fetch("/api/v1/" + path, {
     method,
@@ -38,11 +43,14 @@ export async function api(
     redirect: "error",
     cache: "no-store",
     signal: AbortSignal.timeout(15000),
-    body: JSON.stringify(body),
+    body: typeof body === "string" ? body : JSON.stringify(body),
   });
   if (!res.ok) {
     const failure = new ApiFailure(res.status);
-    if ([409, 422].includes(res.status) && !/^(me|auth)/.test(path)) {
+    if (
+      [409, 410, 413, 415, 422].includes(res.status) &&
+      !/^(me|auth)/.test(path)
+    ) {
       const error = await res.json().catch(() => null);
       if (typeof error?.detail === "string") failure.message = error.detail;
     }

@@ -1,4 +1,5 @@
 "use client";
+import { Intelligence } from "@/components/academic/intelligence";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useData, Actions } from "@/components/academic/shared";
@@ -18,6 +19,9 @@ export default function CoursePage() {
     <>
       <Link href="/courses">← {t?.title}</Link>
       <h1>{c.title}</h1>
+      {!c.archived_at && !t?.archived_at && (
+        <Intelligence key={c.id} course={c.id} />
+      )}
       <div className="columns">
         <section>
           <h2>Assignments</h2>

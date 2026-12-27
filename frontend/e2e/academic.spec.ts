@@ -627,3 +627,124 @@ test.describe("academic recovery", () => {
     );
   }
 });
+
+test.describe("Offline academic review", () => {
+  test.beforeAll(async ({}, info) => {
+    info.setTimeout(90000);
+    await new Promise((resolve) => setTimeout(resolve, 61000));
+  });
+  const source = "Essay due 2027-04-03 14:00 UTC";
+  async function open(p: Page, brief = false) {
+    await assignment(p);
+    if (!brief) await p.getByRole("link", { name: /← Design/ }).click();
+    const summary = p.locator(".intake > summary");
+    await summary.focus();
+    await p.keyboard.press("Enter");
+  }
+  async function review(p: Page, value: string) {
+    await p.locator(".intake textarea").fill(value);
+    await p.getByText("Preview disclosure", { exact: true }).click();
+    await p.getByText("Consent and simulate").click();
+    await expect(p.getByText("Evidence review")).toBeVisible();
+  }
+  test("paste with keyboard at 360px and approve one record", async ({
+    page: p,
+  }) =>
+    student(p, async () => {
+      await p.setViewportSize({ width: 360, height: 780 });
+      await open(p);
+      await review(p, source);
+      const row = p.getByLabel("Select Essay");
+      await expect(row).not.toBeChecked();
+      await expect(p.locator("blockquote")).toHaveText(source);
+      expect(
+        await p.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(360);
+      await row.check();
+      await p.getByText("Confirm selected assignments").click();
+      await expect(p.getByRole("link", { name: "Essay" })).toBeVisible();
+    }));
+  test("brief shows duration as reference and PDF stays disabled", async ({
+    page: p,
+  }) =>
+    student(p, async () => {
+      await open(p, true);
+      await review(p, "Duration: 120 minutes");
+      await expect(p.getByText(/PDF disabled/)).toBeVisible();
+      await expect(p.getByText("Reference only")).toBeVisible();
+      await expect(p.getByText("Confirm selected assignments")).toHaveCount(0);
+    }));
+  test("reject oversized and encoded proxy uploads", async ({ page: p }) => {
+    const url = "/api/v1/syllabus-imports/" + randomUUID() + "/content";
+    for (const [value, type, code] of [
+      ["x".repeat(65537), "text/plain", 413],
+      ["pdf", "application/pdf", 415],
+      ["encoded", "text/plain", 413],
+    ] as const) {
+      const res = await p.request.put(url, {
+        data: value,
+        headers: {
+          "Content-Type": type,
+          ...(value === "encoded" ? { "Content-Encoding": "gzip" } : {}),
+        },
+      });
+      expect(res.status()).toBe(code);
+    }
+  });
+  test("ambiguous dates require correction", async ({ page: p }) =>
+    student(p, async () => {
+      await open(p);
+      await review(p, "Essay due April 3");
+      await expect(p.getByText("Confirm date, time and zone")).toBeVisible();
+      await p.getByText("Correct line 1").click();
+      await p.getByLabel("Calendar day").fill("2027-04-03");
+      await p.getByLabel("Local clock").fill("14:00");
+      await p.getByLabel("IANA zone").fill("UTC");
+      await p.getByText("Save correction").click();
+      await expect(p.getByText(/Student correction/)).toBeVisible();
+      await expect(p.getByLabel("Select Essay")).not.toBeChecked();
+    }));
+  test("conflicting revision retains existing deadline", async ({ page: p }) =>
+    student(p, async () => {
+      await open(p);
+      await review(p, source.replace("Essay", "Portfolio"));
+      await expect(p.getByText("Conflicting revision")).toBeVisible();
+      await expect(p.getByText(/Existing record · 2027-05-01/)).toBeVisible();
+      await expect(p.getByText("Confirm selected assignments")).toBeDisabled();
+    }));
+  test("decomposition requires revised balance", async ({ page: p }) =>
+    student(p, async () => {
+      await open(p, true);
+      await p.getByText("Simulate steps").click();
+      const confirm = p.getByText("Confirm remaining work");
+      await expect(confirm).toBeDisabled();
+      await p.getByLabel("Accept revised remaining balance").check();
+      await confirm.click();
+      await expect(
+        p.getByText(/^90 known min remaining · 0 unknown estimates$/).first(),
+      ).toBeVisible();
+    }));
+  test("stale selection cannot commit", async ({ page: p }) =>
+    student(p, async () => {
+      await open(p);
+      await review(p, source);
+      await p.getByLabel("Select Essay").check();
+      await p.getByLabel("Assignment name").fill("Other work");
+      await p.getByRole("button", { name: "Add assignment" }).click();
+      await expect(p.getByRole("link", { name: "Other work" })).toBeVisible();
+      await p.getByText("Confirm selected assignments").click();
+      await expect(p.locator(".intake [role=alert]")).toContainText("stale");
+    }));
+  test("manual entry survives unavailable analysis", async ({ page: p }) =>
+    student(p, async () => {
+      await open(p);
+      await p.route("**/analyze", (r) => r.fulfill({ status: 503, json: {} }));
+      await p.locator(".intake textarea").fill(source);
+      await p.getByText("Preview disclosure", { exact: true }).click();
+      await p.getByText("Consent and simulate").click();
+      await expect(p.locator(".intake [role=alert]")).toBeVisible();
+      await p.getByLabel("Assignment name").fill("Manual essay");
+      await p.getByRole("button", { name: "Add assignment" }).click();
+      await expect(p.getByRole("link", { name: "Manual essay" })).toBeVisible();
+    }));
+});

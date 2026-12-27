@@ -1,0 +1,46 @@
+.intake {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #8da9a3;
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.intake summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 0.6rem 0;
+}
+.intake fieldset {
+  border: none;
+  min-width: 0;
+  padding: 0;
+}
+.intake textarea,
+.intake pre,
+.intake article {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  margin: 0.75rem 0;
+  border: 1px solid #8da9a3;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.intake blockquote {
+  border-left: 3px solid #388476;
+  padding-left: 1rem;
+  margin: 0.75rem 0;
+}
+.intake button {
+  margin: 0.5rem 0.5rem 0.5rem 0;
+}
+.intake :focus-visible {
+  outline: 3px solid #207896;
+  outline-offset: 3px;
+}
+.intake input[type="checkbox"] {
+  width: auto;
+}

@@ -1,4 +1,5 @@
 "use client";
+import { Intelligence } from "@/components/academic/intelligence";
 import { Progress } from "@/components/academic/progress";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -18,6 +19,9 @@ export default function AssignmentPage() {
     <>
       <Link href={"/courses/" + a.course_id}>← {course?.title}</Link>
       <h1>{a.title}</h1>
+      {!a.completed_at && active(d).assignments.includes(a) && (
+        <Intelligence key={a.id} course={a.course_id} assignment={a} />
+      )}
       <div className="columns">
         <div>
           <section className="hero">

@@ -22,6 +22,7 @@ from app.api.v1.steps import router as step_router
 from app.core.config import Settings
 from app.db.connection import connect
 from app.integrations.firebase import Emulator, Rejected, Unavailable
+from app.services.intake import ROUTE
 from app.services.sessions import LoginLimit, maintain
 
 
@@ -86,9 +87,20 @@ def create_app() -> FastAPI:
     ) -> Response:
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             size = request.headers.get("content-length", "")
-            if not size.isdigit() or len(size) > 5 or int(size) > 8192:
+            upload = request.method == "PUT" and ROUTE.fullmatch(request.url.path)
+            if (
+                not size.isascii()
+                or not size.isdecimal()
+                or len(size) > 5
+                or len(request.headers.getlist("content-length")) != 1
+                or int(size) > (65536 if upload else 8192)
+                or "content-encoding" in request.headers
+                or "transfer-encoding" in request.headers
+            ):
                 return JSONResponse(
-                    {"detail": "Expected a small request body."}, status_code=413
+                    {"detail": "Invalid request size or encoding."},
+                    status_code=413,
+                    headers={"Cache-Control": "no-store"},
                 )
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"

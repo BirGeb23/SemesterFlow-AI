@@ -52,10 +52,10 @@ FORMATS = (
 
 
 def corpus() -> list[dict[str, Any]]:
-    docs = []
+    docs: list[dict[str, Any]] = []
     for subject, names in SUBJECTS.items():
         for family in (0, 1, 2, 3 if len(docs) < 10 else 4, 5):
-            rows = []
+            rows: list[dict[str, Any]] = []
             for i, title in enumerate(names):
                 when = f"2027-03-{i + 11:02} 16:00 UTC" if i < 4 else "March 18"
                 line = FORMATS[family].format(t=title, d=when)

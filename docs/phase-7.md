@@ -80,7 +80,7 @@ No demonstrated, enforceable Mac and CI confinement for one parser, 256 MiB, fiv
 | NFR-DISCLOSE-01 | Preview editing revokes prior intent. Cross-owner and stale requests fail. No remote recipient. Future provider retention disclosures require separate approval. |
 | Atomicity and lifecycle | Injected failure after first insert, replay, partial reconfirmation, projected 99/100/101 tasks, in-flight erasure and cleanup retaining only provenance tested. |
 | Database and regressions | 139 pytest passes including existing scheduler, risk and recovery populations, isolated PostgreSQL migrations, blank upgrade, seeded 0007 → 0008 → 0007 → 0008, emulator and account erasure. 28 Vitest passes. Ruff, mypy, ESLint, Prettier, TypeScript and production build passed locally. |
-| Browser | Require each of 34 journeys twice against the final build with no retries, skips, failures or flakes. See PR verification status. |
+| Browser | 68/68 passed on the final implementation. See individual results below. |
 | Security | uv audit checked 65 packages, no known vulnerabilities. Frontend npm audit returned zero. [Firebase CLI exception](phase-2-security.md) unchanged, seven moderate entries from three known glob and minimatch advisories. Trusted synthetic-only loopback emulator, no deployment or hosted emulator. Hosted Stage C stays disabled. |
 
 Run `PYTHONPATH=tests:. python benchmarks/review.py` in backend with its virtual environment active. Thirty separate synthetic owners on macOS 27.0.1 arm64, Python 3.13.5, local PostgreSQL. In-process FastAPI TestClient with test identity dependency, ten explicit lines, tracemalloc enabled. First request includes first endpoint use, excludes server launch, proxy, authentication and browser. Nearest-rank p95 uses sample 29 of 30 sorted values. Memory is peak Python allocation, excluding database and browser processes.
@@ -89,6 +89,47 @@ Run `PYTHONPATH=tests:. python benchmarks/review.py` in backend with its virtual
 | --- | ---: | ---: | ---: | ---: |
 | Text disclosure | 29.75 | 32.98 | 383430 | <500 |
 | Ten selected records | 48.72 | 58.94 | 216518 | <750 |
+
+## Chromium and HTTP evidence
+
+The fresh Mac Terminal Playwright report for implementation `d5d86ae` completed December 27, 2026 at 18:10 local time. It recorded 68 expected outcomes across 34 distinct titles in 486.44 seconds, one attempt each, zero failed, flaky or skipped tests and no runner errors. Earlier interrupted runs and a port collision were excluded. The corrected selectors target the destination disclosure, the evidence article and the exact correction button. The [repeat command](local-development.md#repeat-just-the-chromium-and-http-checks) uses isolated servers on 3100 and 8100. Only this documentation changed afterwards.
+
+| Journey | First | Second |
+| --- | --- | --- |
+| term through confirmed partial progress and reload | Pass | Pass |
+| correct, re-estimate, split and explicitly finish | Pass | Pass |
+| isolated contexts, archive, restore and safe deletion | Pass | Pass |
+| 360px keyboard editing, overnight sleep and dated exception | Pass | Pass |
+| schedule, activate, reload and advance time without progress | Pass | Pass |
+| reject a replacement and prevent stale activation | Pass | Pass |
+| block empty capacity and require explicit partial approval | Pass | Pass |
+| preserve a locked session and isolate another student | Pass | Pass |
+| shared deficit across two assignments | Pass | Pass |
+| deadline shortage with later spare time | Pass | Pass |
+| missing effort requests review | Pass | Pass |
+| fresh evidence after confirmed work | Pass | Pass |
+| recovery · missed | Pass | Pass |
+| recovery · availability | Pass | Pass |
+| recovery · deadline | Pass | Pass |
+| recovery · prerequisites | Pass | Pass |
+| recovery · lock | Pass | Pass |
+| recovery · unknown | Pass | Pass |
+| recovery · stale | Pass | Pass |
+| recovery · mobile | Pass | Pass |
+| paste with keyboard at 360px and approve one record | Pass | Pass |
+| brief shows duration as reference and PDF stays disabled | Pass | Pass |
+| reject oversized and encoded proxy uploads | Pass | Pass |
+| ambiguous dates require correction | Pass | Pass |
+| conflicting revision retains existing deadline | Pass | Pass |
+| decomposition requires revised balance | Pass | Pass |
+| stale selection cannot commit | Pass | Pass |
+| manual entry survives unavailable analysis | Pass | Pass |
+| same-origin proxy enforces session and CSRF boundaries | Pass | Pass |
+| protected account requires a session | Pass | Pass |
+| register, persist settings, sign out, sign in and permanently delete | Pass | Pass |
+| renders the live API result and supports keyboard recheck | Pass | Pass |
+| mobile failure, then retry against live FastAPI | Pass | Pass |
+| local servers expose the expected public contract | Pass | Pass |
 
 ## 7B and 7C · unauthorized
 

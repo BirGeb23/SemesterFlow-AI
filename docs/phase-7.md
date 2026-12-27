@@ -2,6 +2,12 @@
 
 **Review scope.** Only synthetic text and a local simulation are authorized. No credentials, model requests, fees, production identities or calendar actions. The [Phase 6 baseline](phase-6.md) is merged at `182825db61658053370b85176aeb334ee620e2c9`. The deterministic planner, risk analyzer and recovery engine still consume only confirmed records.
 
+## Owner decision and verification
+
+The owner personally tested the application and formally accepted the supported offline scope. Phase 7A is complete effective on merge of [PR #10](https://github.com/BirGeb23/SemesterFlow-AI/pull/10). Phases 7B and 7C remain pending. PDF ingestion is deferred and unfulfilled. The owner accepts the narrow grammar, scripted suggestions and incomplete masking within synthetic local use only. Provider and audience eligibility remain unresolved. No live accuracy evidence exists. Authorized API expenditure remains $0.
+
+The reviewed head 9159c49 matched origin. The only change since d5d86ae was the browser evidence document. We retained 139 backend and 28 frontend passes and rechecked the Playwright report for 68 single-attempt passes, totaling 235 successful executions. Both supported performance targets passed. The [reviewed CI run](https://github.com/BirGeb23/SemesterFlow-AI/actions/runs/52186153788) passed quality and database. Scheduling, risk and recovery code remains unchanged and their regression journeys passed twice. The [security reassessment](phase-2-security.md#phase-7a-pre-merge-reassessment) found no change to the conditional emulator exception.
+
 ## Personal walkthrough
 
 Follow [Mac setup](local-development.md) through migration 0008. Sign up with a new invented example.test address and a unique throwaway password. Under Courses create Spring, January 1 through June 30, 2027, then Design. Use a separate course for each repeat of the exercise.
@@ -92,7 +98,7 @@ Run `PYTHONPATH=tests:. python benchmarks/review.py` in backend with its virtual
 
 ## Chromium and HTTP evidence
 
-The fresh Mac Terminal Playwright report for implementation `d5d86ae` completed December 27, 2026 at 18:10 local time. It recorded 68 expected outcomes across 34 distinct titles in 486.44 seconds, one attempt each, zero failed, flaky or skipped tests and no runner errors. Earlier interrupted runs and a port collision were excluded. The corrected selectors target the destination disclosure, the evidence article and the exact correction button. The [repeat command](local-development.md#repeat-just-the-chromium-and-http-checks) uses isolated servers on 3100 and 8100. Only this documentation changed afterwards.
+The fresh Mac Terminal Playwright report for implementation `d5d86ae` completed December 27, 2026 at 18:10 local time. It recorded 68 expected outcomes across 34 distinct titles in 486.44 seconds, one attempt each, zero failed, flaky or skipped tests and no runner errors. Earlier interrupted runs and a port collision were excluded. The corrected selectors target the destination disclosure, the evidence article and the exact correction button. The [repeat command](local-development.md#repeat-just-the-chromium-and-http-checks) uses isolated servers on 3100 and 8100. Only documentation changed afterwards.
 
 | Journey | First | Second |
 | --- | --- | --- |

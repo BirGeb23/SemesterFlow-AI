@@ -138,6 +138,7 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 **Depends on** Phase 8. Include Phase 9 tests only if that integration is enabled.
 
+- [ ] For the intended US release, review the student timezone experience. Subject to separate implementation approval, suggest the browser or device IANA zone, let students confirm or choose another zone and keep it editable in Account. Support US zones without requiring GPS or using timezone as evidence of geographic eligibility. Verify UTC storage, DST gaps and repeated hours, and unchanged confirmed deadline instants after a preference change (FR-PROFILE-01, NFR-TIME-01).
 - [ ] Review accessibility, performance, data export and deletion, documentation, privacy and operational readiness. Agree on performance budgets before benchmarking.
 - [ ] Run full regression, keyboard and mobile browser checks, export isolation, deletion and clean setup tests (NFR-UX-01, NFR-DATA-01). Rehearse evaluation calculations on synthetic data.
 

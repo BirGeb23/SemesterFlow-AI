@@ -30,7 +30,7 @@ from app.schemas.academic import (
     Step,
     Title,
 )
-from app.services import intake
+from app.services import evidence, intake
 
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(guard)])
 Digest = Annotated[str, Field(pattern="^[a-f0-9]{64}$")]
@@ -265,8 +265,9 @@ def analyze(repo: Store, id: UUID, data: Consent, key: Key) -> Row:
     items = [
         dict(
             f.model_dump(mode="json"),
-            start=b.start + b.text.index(f.quote),
-            end=b.start + b.text.index(f.quote) + len(f.quote),
+            start=evidence.span(b, f)[0],
+            end=evidence.span(b, f)[1],
+            evidence=evidence.assess(b, f),
             corrected=False,
         )
         for f, b in zip(facts, blocks, strict=True)
@@ -335,6 +336,7 @@ def correct(repo: Store, id: UUID, line: int, data: Correction) -> Row:
             title=data.title,
             deadline=data.deadline.model_dump(mode="json"),
             corrected=True,
+            evidence="student correction",
         )
     else:
         raise conflict("Provide an explicit deadline and title.")

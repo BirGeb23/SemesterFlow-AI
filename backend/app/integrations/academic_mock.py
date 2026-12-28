@@ -1,13 +1,17 @@
 """No transport, credentials, SDK, file access or tools."""
 
 import re
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
 from fastapi import HTTPException
-from pydantic import Field, TypeAdapter, ValidationError
+from pydantic import ValidationError
 
-from app.schemas.academic import Deadline, Form, Title
+from app.schemas.academic import Deadline
+from app.services.evidence import Fact as Fact
+from app.services.evidence import schema
+from app.services.evidence import validate_output as validate_output
 from app.services.intake import Block
 
 VERSIONS = dict(
@@ -16,18 +20,8 @@ VERSIONS = dict(
     prompt="academic-1",
     schema_version="1",
     parser="lines-1",
+    evidence="fields-2",
 )
-
-
-class Fact(Form):
-    line: int = Field(strict=True, ge=1)
-    kind: Literal[
-        "assignment", "milestone", "requirement", "category", "weight", "review"
-    ]
-    title: Title
-    quote: str = Field(max_length=1000)
-    deadline: Deadline | None = None
-    percent: str | None = Field(default=None, max_length=8)
 
 
 def classify(b: Block) -> Fact:
@@ -62,6 +56,10 @@ def classify(b: Block) -> Fact:
     m = re.fullmatch(
         r"(?:Milestone:\s*)?(.+?)\s+(?:due|deadline|submit by)\s*:?\s+(.+)", text, re.I
     )
+    if text.lower().startswith(("assignment:", "category:")) or re.search(
+        r"\b(optional|proposed|possible|might|if|extended|may be)\b", text, re.I
+    ):
+        return note()
     if not m:
         return note()
     title = m[1].rstrip(" —|")
@@ -70,7 +68,20 @@ def classify(b: Block) -> Fact:
     d = re.fullmatch(
         r"(\d{4}-\d\d-\d\d)\s+(?:at )?(\d\d:\d\d)\s+(UTC|[A-Za-z_]+/[A-Za-z_/-]+)", m[2]
     )
+    clock12 = re.fullmatch(
+        r"(\d{4}-\d\d-\d\d) (\d{1,2}:\d\d [AP]M) (UTC|[A-Za-z_]+/[A-Za-z_/-]+)", m[2]
+    )
     deadline = None
+    if clock12:
+        try:
+            local = datetime.strptime(clock12[2], "%I:%M %p").time()
+            stamp = Deadline.model_validate(
+                dict(day=clock12[1], clock=local, zone=clock12[3])
+            )
+            stamp.instant()
+            deadline = stamp
+        except (ValueError, HTTPException):
+            pass
     if d:
         try:
             stamp = Deadline.model_validate(dict(day=d[1], clock=d[2], zone=d[3]))
@@ -87,28 +98,10 @@ def classify(b: Block) -> Fact:
     )
 
 
-schema = TypeAdapter(list[Fact])
-
-
 def simulate(blocks: tuple[Block, ...]) -> bytes:
     if len(blocks) > 40:
         raise HTTPException(422, "Review at most 40 nonblank lines per intake.")
     return schema.dump_json([classify(b) for b in blocks])
-
-
-def validate_output(blocks: tuple[Block, ...], payload: bytes) -> list[Fact]:
-    if len(payload) > 300000:
-        raise HTTPException(422, "Response too large.")
-    try:
-        items = schema.validate_json(payload, strict=True)
-    except ValidationError:
-        raise HTTPException(422, "Invalid simulated response.") from None
-    if len(items) != len(blocks) or len(items) > 40:
-        raise HTTPException(422, "Incomplete coverage.")
-    for item, b in zip(items, blocks, strict=True):
-        if item != classify(b) or b.text.count(item.quote) != 1:
-            raise HTTPException(422, "Unsupported academic evidence.")
-    return items
 
 
 def live() -> None:

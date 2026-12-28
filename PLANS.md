@@ -110,6 +110,8 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 - **7A · Accepted.** The owner completed personal review. Offline scope is complete effective on merge of [PR #10](https://github.com/BirGeb23/SemesterFlow-AI/pull/10). Phase 7 remains open.
 - [x] Verify simulated text and brief intake, consent, evidence, corrections, duplicates, atomic confirmation, editable steps and effort, freshness, cleanup and migration 0008. All 34 local journeys passed twice.
+[Additional offline engineering](docs/phase-7-offline.md) is under review within Phase 7. The decomposition rubric is implemented. The fixed simulation misses its quality target.
+
 - [ ] PDF ingestion is deferred and unfulfilled pending enforceable isolation and separate dependency approval.
 - [ ] **7B · Pending.** Establish provider eligibility, approve a synthetic evaluation plan and authorize any spend separately. Mock-only operation continues at $0 authorized expenditure.
 - [ ] **7C · Pending.** Require real model evidence, resolved eligibility and explicit integration acceptance. The simulated results cannot satisfy this gate.

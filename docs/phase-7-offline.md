@@ -2,6 +2,37 @@
 
 [Phase 7A](phase-7.md) stays accepted. This review extends offline verification only. It uses synthetic documents and scripted responses. No student judgments, Gemini outputs or external costs were measured. The intended US market does not establish developer, audience, contract, geographic or data-processing eligibility. The live adapter remains disabled. 7B requires eligibility and separate authorization, and 7C requires actual evidence and separate acceptance.
 
+## Owner acceptance
+
+The owner formally accepted the additional offline engineering after personally testing the reviewed implementation at b4325e2. Completion takes effect on the merge of [PR #12](https://github.com/BirGeb23/SemesterFlow-AI/pull/12). Phase 7 as a whole remains open.
+
+**Personal review — 16/16 passed**, reported by the owner separately from automation.
+
+| Check | Observed result | Status |
+| ---: | --- | --- |
+| 1 | Workshop displayed 16:00 UTC or the equivalent instant. | Pass |
+| 2 | The original source quotation remained visible. | Pass |
+| 3 | Outline was identified as a milestone. | Pass |
+| 4 | Critique remained unresolved in the DST gap. | Pass |
+| 5 | Projects 35% was a category weight. | Pass |
+| 6 | Workshop 7.5% was an individual weight. | Pass |
+| 7 | Exam duration supplied no study effort. | Pass |
+| 8 | Portfolio availability supplied no deadline. | Pass |
+| 9 | Untrusted instructions triggered no academic action. | Pass |
+| 10 | All candidates began unselected. | Pass |
+| 11 | Only the selected Workshop record was created. | Pass |
+| 12 | The conflicting Workshop deadline was detected. | Pass |
+| 13 | The confirmed deadline was preserved. | Pass |
+| 14 | Generic step suggestions were reviewable. | Pass |
+| 15 | Rejecting suggestions preserved the assignment. | Pass |
+| 16 | No progress or completion was fabricated. | Pass |
+
+**Automated evidence — 266 successful executions.** Retained 168 backend and 28 frontend passes plus 70 Chromium and HTTP passes. Each of 35 journeys ran twice with one attempt each and no final failures, flakes or skips. The application and journey sources match b381609. Pre-merge verification rechecked the saved report, unchanged historical fixtures, schema alignment, split audit and [Stages A and B](https://github.com/BirGeb23/SemesterFlow-AI/actions/runs/52202790152). The build, lint, formatting, type checks and both isolated performance targets passed. Integrating [PR #11](https://github.com/BirGeb23/SemesterFlow-AI/pull/11) at 82c2395 changed only the two approved Markdown files.
+
+**Accepted limitations.** No independent human label adjudication. Held-out examples remain visible. Generic suggestions passed 0/16 development and 0/8 held-out briefs. Ten-record confirmation exceeded its target under contention. PDF containment remains insufficient and ingestion is disabled and unfulfilled. Gemini eligibility and actual extraction and decomposition quality remain unresolved. Neither synthetic results nor personal acceptance establish live performance.
+
+**Security reassessment.** Fresh audits found no new findings. The same three conditional moderate Firebase CLI advisories remain confined to trusted synthetic local tooling. The emulator listened on 127.0.0.1:9099. The production dependency tree and 15 Next.js traces excluded the affected paths. Hosted Stage C remains disabled. No live model calls or provider expenditure occurred. Authorized spend is $0.
+
 ## Personal review
 
 Use the [local setup](local-development.md), an invented example.test account and throwaway password. In Courses create Spring 2028, January 1 to June 30, then Design. Open Design and expand **Review a syllabus**. Paste these synthetic lines.

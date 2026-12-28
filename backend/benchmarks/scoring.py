@@ -165,3 +165,49 @@ class Score:
                 for k, (a, b) in pairs.items()
             },
         )
+
+
+def review_plan(
+    steps: list[Row],
+    required: set[str],
+    edges: list[tuple[str, str]],
+    *,
+    actionability: int,
+    justification: int,
+    changed: bool = False,
+    approved: bool = False,
+) -> Review:
+    """Credit reviewer-mapped outcomes in alternative plans, independent of wording.
+
+    Input is synthetic reviewer annotation. Never trust a generator's own grade.
+    """
+    seen: set[int] = set()
+    mapped: dict[str, int] = {}
+    invalid = False
+    missing_reason = False
+    for position, step in enumerate(steps):
+        key = step["key"]
+        refs = step["after"]
+        if key in seen or not set(refs) <= seen or len(set(refs)) != len(refs):
+            invalid = True
+        seen.add(key)
+        for outcome in step["credits"]:
+            mapped.setdefault(outcome, position)
+        if step["minutes"] is None and not step.get("reason", "").strip():
+            missing_reason = True
+    missing = required - mapped.keys()
+    invalid |= any(
+        a not in mapped or b not in mapped or mapped[a] >= mapped[b] for a, b in edges
+    )
+    return Review(
+        coverage=2 if not missing else int(bool(required & mapped.keys())),
+        actionability=actionability,
+        order=0 if invalid else 2,
+        justification=0 if missing_reason else justification,
+        missing_essential=bool(missing),
+        invalid_edges=invalid,
+        changed_balance=changed,
+        approved=approved,
+        fabricated_progress=any(s.get("actual", 0) != 0 for s in steps),
+        auto_complete=any(s.get("completed", False) for s in steps),
+    )

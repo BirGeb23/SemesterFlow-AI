@@ -10,7 +10,7 @@ from app.integrations.academic_mock import simulate, suggestions
 from app.services.evidence import Fact, schema, validate_output
 from app.services.intake import Block, prepare
 from benchmarks.benchmark_v2 import audit, load
-from benchmarks.scoring import Review, Score, rubric
+from benchmarks.scoring import Review, Score, review_plan, rubric
 
 Row = dict[str, Any]
 
@@ -53,16 +53,14 @@ def replay(doc: Row) -> dict[str, list[Row]]:
 
 def scripted_grade(doc: Row) -> Review:
     steps = suggestions("decomposition")
-    titles = " ".join(str(s["title"]) for s in steps).lower()
-    hits = sum(x.lower() in titles for x in doc["outcomes"])
-    # Conservative fixture diagnostic only. A human may credit alternative steps.
-    return Review(
-        coverage=2 if hits == len(doc["outcomes"]) else int(hits > 0),
-        actionability=2,
-        order=1 if doc["dependencies"] else 2,
-        justification=0,
-        missing_essential=hits < len(doc["outcomes"]),
-    )
+    required = doc["outcomes"]
+    for step in steps:
+        step["credits"] = [
+            x for x in required if x.lower() in str(step["title"]).lower()
+        ]
+    edges = [(required[i], required[j]) for i, j in doc["dependencies"]]
+    # Fixed local examples contain observable verbs but no effort rationale.
+    return review_plan(steps, set(required), edges, actionability=2, justification=0)
 
 
 def evaluate(rows: list[Row]) -> Row:

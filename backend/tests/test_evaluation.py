@@ -241,3 +241,33 @@ def test_fault_layers(monkeypatch: pytest.MonkeyPatch) -> None:
     layers = offline.replay(doc)
     assert not layers["validated"]
     assert layers["raw"][0]["value"] != layers["corrected_oracle"][0]["value"]
+
+
+def test_alternative_outcomes_and_unknown_effort() -> None:
+    from benchmarks.scoring import Row, review_plan
+
+    a: Row = dict(key=1, credits=["draft"], after=[], minutes=30)
+    b: Row = dict(
+        key=2,
+        credits=["sources", "check"],
+        after=[1],
+        minutes=None,
+        reason="Source count unspecified",
+    )
+    c: Row = dict(key=3, credits=["check"], after=[1], minutes=15)
+
+    def score(plan: list[Row]) -> tuple[int, bool]:
+        return review_plan(
+            plan,
+            {"draft", "check", "sources"},
+            [("draft", "check")],
+            actionability=2,
+            justification=2,
+        ).grade()
+
+    assert score([a, b]) == (8, True)
+    assert score([dict(a, credits=["draft", "sources"]), c]) == (8, True)
+    assert score([a, c]) == (7, False)
+    assert score([a, dict(b, reason="")]) == (6, False)
+    assert score([a, dict(b, after=[9])]) == (6, False)
+    assert score([a, dict(b, completed=True)]) == (8, False)

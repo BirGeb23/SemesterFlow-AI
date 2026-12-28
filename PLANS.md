@@ -110,8 +110,10 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 - **7A · Accepted.** The owner completed personal review. Offline scope is complete effective on merge of [PR #10](https://github.com/BirGeb23/SemesterFlow-AI/pull/10). Phase 7 remains open.
 - [x] Verify simulated text and brief intake, consent, evidence, corrections, duplicates, atomic confirmation, editable steps and effort, freshness, cleanup and migration 0008. All 34 local journeys passed twice.
+- [x] [Additional offline engineering](docs/phase-7-offline.md#owner-acceptance) accepted after 16/16 personal checks and complete effective on merge of [PR #12](https://github.com/BirGeb23/SemesterFlow-AI/pull/12). The rubric is verified. Generic suggestions missed the quality target.
+
 - [ ] PDF ingestion is deferred and unfulfilled pending enforceable isolation and separate dependency approval.
-- [ ] **7B · Pending.** Establish provider eligibility, approve a synthetic evaluation plan and authorize any spend separately. Mock-only operation continues at $0 authorized expenditure.
+- [ ] **7B · Deferred.** Establish provider eligibility, approve a synthetic evaluation plan and authorize any spend separately. Mock-only operation continues at $0 authorized expenditure.
 - [ ] **7C · Pending.** Require real model evidence, resolved eligibility and explicit integration acceptance. The simulated results cannot satisfy this gate.
 
 **Pass** — No unconfirmed academic writes or document-triggered tools. Only verified selected items persist once. Temporary files are removed on every tested exit path. Manual recovery works offline from Gemini.

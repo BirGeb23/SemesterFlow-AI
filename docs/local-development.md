@@ -136,7 +136,7 @@ PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --reporter=list,html
 npx --no-install playwright show-report
 ```
 
-Expect 139 backend passes, 28 frontend passes and 34 Playwright passes per run. Use the repeated command below for 68 executions. See [offline review](phase-7.md). Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
+Expect 168 backend passes, 28 frontend passes and 35 Playwright passes per run. Use the repeated command below for 70 executions. See [offline review](phase-7.md). Review only redacted summaries. No traces, screenshots, video or debug logging for authentication. Do not share cookies, reports with secrets or password manager data. Stop the report, emulator and database with Control-C in their terminals. Do not remove .tools/pgdata as a troubleshooting step.
 
 ## Repeat just the Chromium and HTTP checks
 
@@ -148,7 +148,7 @@ PLAYWRIGHT_HTML_OPEN=never npm run test:e2e -- --repeat-each=2 --retries=0 --rep
 npx --no-install playwright show-report
 ```
 
-Allow about nine minutes, including seven 61-second pauses between authentication-heavy groups to respect the authentication limiter. Confirm a fresh timestamp and sixty-eight passes without skips or retries. In particular, require the mobile account test to sign out, sign back in, restore preferences and delete the account. A previous report stopped at a nonunique text locator. The corrected test selects the exact Sign out button. Do not publish raw test artifacts.
+Allow about nine minutes, including seven 61-second pauses between authentication-heavy groups to respect the authentication limiter. Confirm a fresh timestamp and seventy passes without skips or retries. In particular, require the mobile account test to sign out, sign back in, restore preferences and delete the account. A previous report stopped at a nonunique text locator. The corrected test selects the exact Sign out button. Do not publish raw test artifacts.
 
 ## Troubleshooting
 

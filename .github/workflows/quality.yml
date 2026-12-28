@@ -39,7 +39,9 @@ jobs:
           uv run --frozen ruff check .
           uv run --frozen ruff format --check .
           uv run --frozen mypy app tests
-          uv run --frozen pytest -q --tb=no tests/test_config.py tests/test_health.py tests/test_sessions.py tests/test_workload.py tests/test_schedule_time.py tests/test_schedule_engine.py tests/test_risk.py tests/test_risk_oracle.py tests/test_recovery.py tests/test_intake.py
+          uv run --frozen pytest -q --tb=no tests/test_config.py tests/test_health.py tests/test_sessions.py tests/test_workload.py tests/test_schedule_time.py tests/test_schedule_engine.py tests/test_risk.py tests/test_risk_oracle.py tests/test_recovery.py tests/test_intake.py tests/test_evidence.py tests/test_evaluation.py
+      - name: Inert containment capability report (no parser or network requests)
+        run: python -I tools/containment_probe.py
       - name: Web quality and production build
         working-directory: frontend
         run: |

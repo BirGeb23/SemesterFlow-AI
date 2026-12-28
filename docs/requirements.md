@@ -6,6 +6,10 @@
 
 SemesterFlow AI is an intelligent academic execution and recovery agent for students across universities and majors. It should reduce the time students spend coordinating coursework and help them recognize unrealistic workloads early. Academic Recovery Mode is the signature feature. Students should be able to resume work after disruption without rebuilding an entire plan or sacrificing sleep.
 
+## Additional Phase 7 offline checks
+
+Use the [frozen benchmark, rubric and verification matrix](phase-7-offline.md). Require 35 journeys twice, including equivalent time evidence and read-only discard. Preserve the original Phase 7A evidence below. Mock scores cannot authorize live evaluation.
+
 ## Phase 7A offline gate
 
 [Acceptance matrix and test data](phase-7.md) cover FR-IMPORT-01/02, FR-AI-01, NFR-UPLOAD-01, NFR-MODEL-01 and NFR-DISCLOSE-01. Require no unapproved writes, stale confirmations, cross-owner evidence, invented progress, truncation or provider calls. Verify 30 runs per supported benchmark, text preview p95 below 500 ms and ten-record confirmation below 750 ms. Require all 34 local journeys twice with zero retries, skips, flakes or failures. Disabled PDF rejection does not demonstrate safe PDF ingestion. Live model evidence requires separate approval.

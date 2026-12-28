@@ -754,4 +754,21 @@ test.describe("Offline academic review", () => {
       await p.getByRole("button", { name: "Add assignment" }).click();
       await expect(p.getByRole("link", { name: "Manual essay" })).toBeVisible();
     }));
+  test("equivalent afternoon deadline stays unselected and discard is read-only", async ({
+    page: p,
+  }) =>
+    student(p, async () => {
+      await open(p);
+      await review(p, "Workshop due 2028-04-08 4:00 PM UTC");
+      const article = p.locator(".intake article");
+      await expect(article).toContainText("16:00:00 UTC");
+      await expect(article.getByRole("checkbox")).not.toBeChecked();
+      await p
+        .getByRole("button", { name: "Discard review", exact: true })
+        .click();
+      await expect(p.getByLabel("Paste syllabus")).toBeVisible();
+      await p.reload();
+      await expect(p.getByRole("link", { name: "Portfolio" })).toBeVisible();
+      await expect(p.getByRole("link", { name: "Workshop" })).toHaveCount(0);
+    }));
 });

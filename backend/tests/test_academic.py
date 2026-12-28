@@ -1276,3 +1276,14 @@ def test_rejected_and_cleaned(api: Client) -> None:
     api.send_data("ai-proposals/" + p["id"] + "/reject", version(draft), status=204)
     api.read(route, status=404)
     assert api.read("assignments/" + result["records"][0]["id"])["title"] == "Lab"
+
+
+def test_consent_binding(api: Client) -> None:
+    path = task(api)
+    route, p = preview_text(api, path, "Paper due 2028-02-01 12:00 UTC")
+    data = dict(consent=True, digest=p["digest"], lines=[1])
+    api.send_data(route + "/analyze", dict(data, lines=[2]), status=409)
+    api.send_data(route + "/analyze", dict(data, digest="0" * 64), status=409)
+    api.send_data(path, dict(revision=1, title="New target"), "PATCH", 200)
+    api.send_data(route + "/analyze", data, status=409)
+    api.send_data(route, {}, "DELETE", 204)

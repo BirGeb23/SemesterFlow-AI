@@ -161,7 +161,6 @@ Before provider integration, review Gemini model selection, usage limits and dat
 
 **Future decomposition after approval.** Gemini proposes actionable steps, dependencies and optional duration estimates. Validate types, bounds and dependency order. The backend computes totals and displays discrepancies for student review. Gemini cannot calculate authoritative remaining workload or certify feasibility.
 
-
 **Approved Phase 8A dependency exception.** Phase 7 remains open (7B deferred, 7C pending). Only [offline read-only tools](phase-8a.md) may overlap. Final Phase 8 acceptance still requires Phase 7 completion. One emulator-only request binds a server session, owner lock, authoritative clock, timezone, revision and horizon across five read projections. No provider transport, proposal tools or domain writes.
 
 **Agent loop.** Authenticate the student, select minimal context, ask Gemini for a typed tool request, validate the allowlisted name and arguments, authorize each referenced object, invoke the service, then return a minimal typed result for explanation. Cap tool calls, retries, time and payload size. Stop safely on invalid requests or provider failure. Render authoritative numbers from service responses.
@@ -194,7 +193,8 @@ Use JSON under `/api/v1` with multipart PDF uploads, ISO 8601 timestamps with of
 | Planning | POST /schedules/generate, GET /schedules/current and /schedules/{id}, POST /schedules/{id}/activate or /reject, GET /risks |
 | Progress and recovery | Use existing assignment work logs, then POST /recovery/preview and /recovery/{id}/apply or /reject |
 | AI review | [Implemented offline endpoints](phase-7.md) for import, content, analyze, review, steps, estimates, confirmation and rejection. |
-| Agent | POST /agent/messages, GET /ai-proposals/{id}, POST /ai-proposals/{id}/approve or /reject |
+| Offline 8A | POST /agent/mock with one to five authenticated reads. See the [tool registry](phase-8a.md#contract-and-scope). |
+| Agent (future) | POST /agent/messages, GET /ai-proposals/{id}, POST /ai-proposals/{id}/approve or /reject |
 | Calendar, deferred | GET /calendar/connect and /calendar/callback, DELETE /calendar/connection, POST /calendar/preview and /calendar/change-sets/{id}/approve or /reject |
 
 Action suffixes share their preceding resource path. Return 201 for creation, 200 for reads or action results and 204 for empty success. Errors include a stable code, safe message, field errors and request ID. Use 401 for invalid identity, 404 for missing or inaccessible records, 403 for disallowed actions, 409 for stale versions, 422 for validation and 429 for rate limits. Use idempotency keys scoped to owner, operation and payload on retryable writes. Reject key reuse with changed content.

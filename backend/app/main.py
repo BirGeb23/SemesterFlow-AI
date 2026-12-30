@@ -16,6 +16,7 @@ from app.api.v1.agent import router as agent_router
 from app.api.v1.availability import router as availability_router
 from app.api.v1.identity import router as identity_router
 from app.api.v1.intelligence import router as intelligence_router
+from app.api.v1.proposals import router as proposal_router
 from app.api.v1.recovery import router as recovery_router
 from app.api.v1.risks import router as risk_router
 from app.api.v1.router import router
@@ -86,6 +87,7 @@ def create_app() -> FastAPI:
         app.include_router(schedule_router)
         app.include_router(risk_router)
         app.include_router(recovery_router)
+        app.include_router(proposal_router)
         app.include_router(intelligence_router)
 
     @app.middleware("http")

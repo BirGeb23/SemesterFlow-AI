@@ -40,6 +40,8 @@ Each row specifies an observable result for an automated test. Use synthetic stu
 
 **Approved Phase 8A dependency exception.** Phase 7 remains open (7B deferred, 7C pending). Only [offline read-only tools](phase-8a.md) may overlap. Final Phase 8 acceptance still requires Phase 7 completion. Verify allowlisted reads, bounded execution, strict inputs and results, owner isolation, consistent revisions, cancellation and unchanged domain state. Both browser passes must have no retries or skips. FR-AGENT-01 remains outstanding.
 
+**Approved Phase 8B exception.** In addition to the unchanged 8A reads, allow only local synthetic scripted Gemini calls to `generate_schedule` and `generate_recovery_plan` following separate authenticated student intent for that exact draft. Only owner-bound draft versions, associated sessions, recovery events and reconciliation reads are authorized. Decisions and progress remain student-only. Require replay, rollback and restart verification on schema 0008 before UI work. Phase 7B stays deferred and 7C pending. Final Phase 8 acceptance requires completed Phase 7.
+
 | ID | Phase | Required behavior and passing example |
 | --- | --- | --- |
 | FR-PROFILE-01 | 2 | Store student timezone and preferences. A second authenticated session retrieves the same values. Reject invalid zones. |

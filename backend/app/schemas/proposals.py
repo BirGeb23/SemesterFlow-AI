@@ -42,6 +42,7 @@ class Scope(Strict):
 class Exact(Scope):
     timezone: str = Field(min_length=1, max_length=64)
     context: Digest
+    context_minute: str = Field(max_length=40)
     ticket: Key
 
 

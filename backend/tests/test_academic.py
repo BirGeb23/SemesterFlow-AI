@@ -1822,3 +1822,123 @@ def test_assisted_siblings(api: Client) -> None:
     assert api.read("schedules/" + b["id"])["state"] == "rejected"
     assert ask(api, op)["receipt"]["state"] == "decided"
     assert not api.read("agent/recent-drafts")["drafts"]
+
+
+@pytest.mark.parametrize("group", [True, False])
+def test_proposal_table_delta(api: Client, group: bool) -> None:
+    from app.db.models import Base
+    from app.db.schedule import events, sessions
+
+    path = schedule_setup(api)
+    plan = generate_plan(api)
+    decide(api, plan)
+    api.send_data(
+        "study-sessions/" + plan["sessions"][0]["id"],
+        dict(revision=1, locked=True),
+        "PATCH",
+        200,
+    )
+    log_work(api, path, 10)
+
+    def state() -> dict[str, set[str]]:
+        with Session(api.app.state.engine) as db:
+            return {
+                name: set(map(str, db.execute(select(table)).all()))
+                for name, table in Base.metadata.tables.items()
+            }
+
+    before = state()
+    result = ask(api, scope(api, group))
+    after = state()
+    allowed = {sessions.name, versions.name}
+    if group:
+        allowed.add(events.name)
+    for name, rows in before.items():
+        assert rows <= after[name], name
+        if name not in allowed:
+            assert rows == after[name], name
+    added = len(result["summary"]["options"])
+    assert added > 0
+    assert len(after[versions.name] - before[versions.name]) == added
+    assert len(after[events.name] - before[events.name]) == int(group)
+    assert after[sessions.name] - before[sessions.name]
+
+
+def test_assisted_rate_window(api: Client) -> None:
+    schedule_setup(api)
+    for _ in range(6):
+        draft = ask(api, scope(api))["receipt"]
+        decide(api, draft, "reject")
+    ask(api, scope(api), 429)
+    assert not api.read("agent/recent-drafts")["drafts"]
+
+
+def test_assisted_january_demo(api: Client) -> None:
+    api.app.dependency_overrides[plan_clock] = lambda: fixed
+    path = task(api, 90)
+    change(
+        api,
+        path,
+        title="Laboratory",
+        deadline=dict(day="2027-01-11", clock="15:00", zone="UTC"),
+    )
+    window = dict(
+        sleep,
+        weekday=0,
+        kind="available",
+        local_start="09:00",
+        local_end="15:00",
+        ends_next_day=False,
+    )
+    api.send_data(
+        "availability", dict(revision=api.read("revision"), rules=[window]), "PUT", 200
+    )
+    base = generate_plan(api)
+    assert base["sessions"]
+    decide(api, base)
+    api.app.dependency_overrides[plan_clock] = lambda: fixed + timedelta(hours=3)
+    for action in ("reject", "apply"):
+        key, data = scope(api, True)
+        data["call"]["args"]["reason"] = "missed"
+        scope_request = {k: data[k] for k in ("revision", "base_id", "call")}
+        exact = api.send_data(
+            "agent/proposal-scope", scope_request, key=key, status=200
+        )
+        r = ask(api, (key, exact))
+        assert r["summary"]["known"] == 90
+        assert r["summary"]["options"][0]["placed"] == 90
+        event = api.read("recovery/" + r["receipt"]["id"])
+        assert event["summary"]["actual"] == 0
+        option = event["options"][0]["id"]
+        payload = dict(digest=event["digest"])
+        if action == "apply":
+            payload["option_id"] = option
+        api.send_data("recovery/" + event["id"] + "/" + action, payload, status=200)
+        assert api.read("schedules/current")["id"] == (
+            base["id"] if action == "reject" else option
+        )
+        assert api.read(path)["actual_minutes"] == 0
+
+
+def test_assisted_malformed_projection(
+    api: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pydantic import ValidationError
+
+    schedule_setup(api)
+    op = scope(api)
+
+    def hostile(*args: Any, **kwargs: Any) -> Row:
+        return {
+            "strategy": "approve",
+            "reserved": 0,
+            "placed": 0,
+            "unallocated": 0,
+            "activation": True,
+        }
+
+    monkeypatch.setattr(proposals, "option", hostile)
+    with pytest.raises(ValidationError):
+        ask(api, op)
+    assert not api.read("agent/recent-drafts")["drafts"]
+    assert check_status(api, op)["outcome"] == "unknown"

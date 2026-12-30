@@ -41,6 +41,7 @@ function setup(state: string, expired = false) {
               break_minutes: 10,
             },
             assignments: [],
+            availability: { revision: 1, rules: [], warnings: [] },
           }
         : path.endsWith("/current")
           ? null

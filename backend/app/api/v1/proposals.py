@@ -165,6 +165,7 @@ def prepare(
         **data.model_dump(),
         timezone=s.zone,
         context=context_digest(s),
+        context_minute=now.isoformat(),
         ticket=str(uuid4()),
     )
     limits.prepare(repo.user.id, key, principal[1].id, fingerprint(exact.model_dump()))

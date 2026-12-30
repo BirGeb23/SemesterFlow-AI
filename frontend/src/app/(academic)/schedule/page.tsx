@@ -1,5 +1,6 @@
 "use client";
-import { Recovery } from "@/components/academic/recovery";
+import { Proposals } from "@/components/academic/proposals";
+import { Recovery, type Group } from "@/components/academic/recovery";
 import { Risk } from "@/components/academic/risk";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -14,7 +15,8 @@ function explain(error: unknown) {
   return message(error);
 }
 export default function Schedule() {
-  const { me } = useData();
+  const { me, availability } = useData();
+  const [group, setGroup] = useState<Group>();
   const [days, setDays] = useState(7),
     [current, setCurrent] = useState<Plan | null>(),
     [draft, setDraft] = useState<Plan | null>(null);
@@ -130,7 +132,26 @@ export default function Schedule() {
         </p>
       )}
       {!busy && <Risk days={days} detail />}
-      {current && <Recovery key={current.id} plan={current} />}
+      {!busy && current !== undefined && (
+        <Proposals
+          key={[days, availability.revision, current?.id].join("-")}
+          days={days}
+          revision={availability.revision}
+          base={current?.id ?? null}
+          onSchedule={(d) => {
+            setDraft(d);
+            setAck(false);
+          }}
+          onRecovery={setGroup}
+        />
+      )}
+      {current && (
+        <Recovery
+          key={current.id + (group?.id ?? "")}
+          initial={group?.base_id === current.id ? group : undefined}
+          plan={current}
+        />
+      )}
       {draft && (
         <section aria-label="Schedule preview" className="preview">
           <Agenda plan={draft} preview />

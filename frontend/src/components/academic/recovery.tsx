@@ -23,8 +23,11 @@ type Option = {
   blocks: Block[];
   balances: { task: string; outstanding: number | null; reasons: string[] }[];
 };
-type Group = {
+export type Group = {
   id: string;
+  days: number;
+  reason: string;
+  receipt?: unknown;
   digest: string;
   expires_at: string;
   stale: boolean;
@@ -62,17 +65,19 @@ export function preference(options: Option[], uncertain: boolean) {
     return "Preferred for fewer changes with equal deadline coverage.";
   return "";
 }
-export function Recovery({ plan }: { plan: Plan }) {
+export function Recovery({ plan, initial }: { plan: Plan; initial?: Group }) {
   const data = useData();
-  const [days, horizon] = useState(plan.days),
-    [reason, choose] = useState("multiple"),
-    [event, set] = useState<Group>(),
+  const [days, horizon] = useState(initial?.days ?? plan.days),
+    [reason, choose] = useState(initial?.reason ?? "multiple"),
+    [event, set] = useState<Group | undefined>(initial),
     [pending, wait] = useState(false),
     [error, fail] = useState(""),
     [notice, say] = useState(""),
     [ack, check] = useState(""),
     [open, toggle] = useState(
-      () => typeof location !== "undefined" && location.hash === "#recovery",
+      () =>
+        !!initial ||
+        (typeof location !== "undefined" && location.hash === "#recovery"),
     );
   const attempt = useRef({ request: "", key: "" });
   const s = event?.summary;
@@ -109,7 +114,7 @@ export function Recovery({ plan }: { plan: Plan }) {
     const refresh = async () => {
       try {
         const r: Group = await read("recovery/" + event.id);
-        if (live && r.stale) set({ ...event, stale: true });
+        if (live && (r.stale || r.receipt)) set({ ...event, stale: true });
       } catch {
         if (live) set({ ...event, stale: true });
       }

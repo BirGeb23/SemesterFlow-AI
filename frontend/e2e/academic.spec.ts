@@ -772,3 +772,125 @@ test.describe("Offline academic review", () => {
       await expect(p.getByRole("link", { name: "Workshop" })).toHaveCount(0);
     }));
 });
+
+test.describe("Offline read-only tools", () => {
+  test.beforeAll(async ({}, info) => {
+    info.setTimeout(90000);
+    await new Promise((resolve) => setTimeout(resolve, 61000));
+  });
+  test("academic records, upcoming deadline and workload", async ({
+    page: p,
+  }) =>
+    student(p, async () => {
+      await riskSetup(p, "early");
+      await p.goto("/workspace");
+      const box = p.getByRole("region", { name: "Offline tools" });
+      await box.getByRole("button").press("Enter");
+      await expect(box).toContainText("2 academic records");
+      await expect(box).toContainText("Laboratory · upcoming");
+      await expect(box).toContainText("90 known minutes");
+      await expect(box).toContainText("At least 30 min short");
+      await expect(box).toContainText("Optimistic upper bound 360 min");
+    }));
+  test("unknown estimates remain uncertain", async ({ page: p }) =>
+    student(p, async () => {
+      await riskSetup(p, "missing");
+      await p.goto("/workspace");
+      const box = p.getByRole("region", { name: "Offline tools" });
+      await box.getByRole("button").click();
+      await expect(box).toContainText("1 unknown estimates");
+      await expect(box).toContainText("missing information");
+      await expect(box).not.toContainText("verified fit");
+    }));
+  test("missed session preserves work and invalidates fit", async ({
+    page: p,
+  }) =>
+    student(p, async () => {
+      await riskSetup(p, "early");
+      await p.evaluate(async () => {
+        async function post(path: string, body: object) {
+          const { csrf } = await (await fetch("/api/v1/auth/csrf")).json();
+          const res = await fetch("/api/v1/" + path, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": csrf,
+              "Idempotency-Key": crypto.randomUUID(),
+            },
+            body: JSON.stringify(body),
+          });
+          if (!res.ok) throw Error(path);
+          return res.json();
+        }
+        const plan = await post("schedules/generate", { days: 7 });
+        if (!plan.sessions.length) throw Error("No session");
+        await post("schedules/" + plan.id + "/activate", {
+          acknowledge_partial: true,
+          digest: plan.digest,
+        });
+      });
+      await p.setExtraHTTPHeaders({ "x-test-time": "later" });
+      await p.goto("/workspace");
+      const box = p.getByRole("region", { name: "Offline tools" });
+      await box.getByRole("button").click();
+      await expect(box).toContainText("Laboratory · overdue");
+      await expect(box).toContainText("90 known minutes");
+      await expect(box).toContainText("Plan: stale");
+      await expect(box).toContainText("Risk level: critical");
+    }));
+  async function invoke(p: Page, body: object) {
+    return p.evaluate(async (body) => {
+      const { csrf } = await (await fetch("/api/v1/auth/csrf")).json();
+      const res = await fetch("/api/v1/agent/mock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+        body: JSON.stringify(body),
+      });
+      return res.status;
+    }, body);
+  }
+  const call = { id: "one", name: "get_academic_records", args: {} };
+  test("unsupported tools, identity overrides and stale revisions", async ({
+    page: p,
+  }) =>
+    student(p, async () => {
+      await riskSetup(p, "early");
+      expect(
+        await invoke(p, { calls: [{ ...call, name: "generate_schedule" }] }),
+      ).toBe(422);
+      expect(
+        await invoke(p, {
+          calls: [{ ...call, args: { owner_id: randomUUID() } }],
+        }),
+      ).toBe(422);
+      expect(await invoke(p, { calls: [call], revision: 0 })).toBe(409);
+    }));
+  test("repeated and cancelled calls preserve workspace", async ({ page: p }) =>
+    student(p, async () => {
+      await riskSetup(p, "shared");
+      const snapshot = () =>
+        p.evaluate(async () => (await fetch("/api/v1/workspace")).json());
+      const before = await snapshot();
+      for (const status of [200, 200])
+        expect(await invoke(p, { calls: [call] })).toBe(status);
+      expect(await invoke(p, { calls: [call, call] })).toBe(422);
+      expect(await invoke(p, { calls: [call], cancelled: true })).toBe(409);
+      expect(await snapshot()).toEqual(before);
+    }));
+  test("foreign record denied", async ({ page: p, browser }) =>
+    student(p, async () => {
+      const id = await riskSetup(p, "early");
+      const second = await browser.newPage();
+      try {
+        await student(second, async () => {
+          expect(
+            await invoke(second, {
+              calls: [{ ...call, args: { assignment_id: id } }],
+            }),
+          ).toBe(404);
+        });
+      } finally {
+        await second.close();
+      }
+    }));
+});

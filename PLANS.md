@@ -120,7 +120,9 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 ## Phase 8 — Function-calling agent
 
-**Depends on** Phase 7.
+**Approved Phase 8A dependency exception.** Phase 7 remains open (7B deferred, 7C pending). Only [offline read-only tools](docs/phase-8a.md) may overlap. Final Phase 8 acceptance still requires Phase 7 completion. Only offline reads, typed mock calls, authorization, validation, evidence and a local review are authorized. All later milestones require separate approval.
+
+**Depends on** Phase 7 for final acceptance. The owner accepted [Phase 8A](docs/phase-8a.md#owner-acceptance), complete on merge of [PR #13](https://github.com/BirGeb23/SemesterFlow-AI/pull/13). Final Phase 8 acceptance is pending.
 
 - [ ] Register read and proposal functions with scoped authorization, validated arguments and bounded execution.
 - [ ] Test tool routing, fabricated IDs, unknown tools, retry limits and a conversational recovery preview through Playwright with scripted provider responses (FR-AGENT-01, NFR-TOOL-01).

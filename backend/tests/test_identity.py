@@ -91,6 +91,8 @@ async def test_emulator_and_api(monkeypatch: pytest.MonkeyPatch, storage: str) -
         ):
             assert (await a.get("me")).status_code == 401
             assert (await a.get("risks")).status_code == 401
+            attempt = {"calls": [{"id": "a", "name": "get_available_time", "args": {}}]}
+            assert (await mutate(a, "POST", "agent/mock", attempt)).status_code == 401
             malformed = await a.get("auth/csrf", headers={"cookie": "sf_csrf=bad"})
             assert len(malformed.json()["csrf"]) == 43
             alice, bob = synthetic(), synthetic()
@@ -196,6 +198,8 @@ async def test_emulator_and_api(monkeypatch: pytest.MonkeyPatch, storage: str) -
             assert (await mutate(a, "DELETE", "me", confirmation)).status_code == 204
             assert (await a.get("me")).status_code == 401
             assert (await a.get("risks")).status_code == 401
+            attempt = {"calls": [{"id": "a", "name": "get_available_time", "args": {}}]}
+            assert (await mutate(a, "POST", "agent/mock", attempt)).status_code == 401
             assert (await mutate(a, "POST", "auth/login", alice)).status_code == 401
             assert (await b.get("me")).status_code == 200
     finally:
@@ -317,6 +321,12 @@ async def test_postgres_restart_expiry_and_recovery(
                         row.revoked_at = now
                     db.commit()
                 assert (await client.get("me")).status_code == 401
+                attempt = {
+                    "calls": [{"id": "a", "name": "get_available_time", "args": {}}]
+                }
+                assert (
+                    await mutate(client, "POST", "agent/mock", attempt)
+                ).status_code == 401
                 assert (
                     await mutate(client, "POST", "auth/login", account)
                 ).status_code == 200

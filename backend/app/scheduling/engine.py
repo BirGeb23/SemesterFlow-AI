@@ -61,6 +61,41 @@ def trim(
     return lo, hi
 
 
+def open_gaps(
+    s: Snapshot,
+    first: int,
+    bounds: tuple[int, ...],
+    busy: list[Span],
+    free: list[Span],
+    history: list[Session],
+    sessions: list[Session],
+    used: Counter[int],
+) -> list[Span]:
+    end = bounds[-1]
+    result = []
+    previous = history[-1].end if history else None
+    for next_start, next_end in [(r.start, r.end) for r in sessions] + [(end, end)]:
+        lo, hi = trim(
+            previous if previous is not None else first,
+            next_start,
+            s.rest,
+            busy,
+            previous is not None,
+            next_end != end or next_start != end,
+        )
+        for w in free:
+            if w.start >= hi:
+                break
+            a, b = max(w.start, lo, first), min(w.end, hi)
+            if (
+                b - a >= s.minimum
+                and s.cap - used[bisect_right(bounds, a) - 1] >= s.minimum
+            ):
+                result.append(Span(a, b))
+        previous = next_end
+    return result
+
+
 def allocate(
     s: Snapshot, *, routine: tuple[Session, ...] = (), protect: bool = False
 ) -> Proposal:
@@ -129,27 +164,6 @@ def allocate(
 
     def cutoff(t: Task) -> int:
         return min(latest[t.key], t.due or 0)
-
-    def gaps() -> list[Span]:
-        result = []
-        previous = history[-1].end if history else None
-        for next_start, next_end in [(r.start, r.end) for r in sessions] + [(end, end)]:
-            lo, hi = trim(
-                previous if previous is not None else first,
-                next_start,
-                s.rest,
-                busy,
-                previous is not None,
-                next_end != end or next_start != end,
-            )
-            for w in free:
-                if w.start >= hi:
-                    break
-                a, b = max(w.start, lo, first), min(w.end, hi)
-                if b - a >= s.minimum and s.cap - used[day(a)] >= s.minimum:
-                    result.append(Span(a, b))
-            previous = next_end
-        return result
 
     candidates = repairs = pair_checks = consolidation_checks = 0
 
@@ -259,7 +273,7 @@ def allocate(
     while True:
         previous_total = sum(placed.values())
         while True:
-            slots = gaps()
+            slots = open_gaps(s, first, bounds, busy, free, history, sessions, used)
             options = []
             preserved = []
             for k, t in tasks.items():

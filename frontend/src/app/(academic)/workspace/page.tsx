@@ -1,4 +1,5 @@
 "use client";
+import { AgentReview } from "@/components/academic/agent";
 import { Risk } from "@/components/academic/risk";
 import Link from "next/link";
 import { useState } from "react";
@@ -38,6 +39,10 @@ export default function Overview() {
         </Link>
       </section>
       <Risk />
+      <AgentReview
+        key={d.availability.revision}
+        revision={d.availability.revision}
+      />
       <div className="columns">
         <section>
           <h2>Upcoming deadlines</h2>

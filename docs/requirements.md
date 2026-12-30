@@ -38,6 +38,8 @@ Apply the [verification matrix](phase-2-verification.md) and [local retention ru
 
 Each row specifies an observable result for an automated test. Use synthetic students across different institutions and majors. Phase numbers indicate the first delivery gate. Retain the tests as regression coverage. Use shared fixtures including a programming project with prerequisites, fixed lab commitments, a research paper with revision and recurring problem sets. Apply the same scheduling rules to all majors.
 
+**Approved Phase 8A dependency exception.** Phase 7 remains open (7B deferred, 7C pending). Only [offline read-only tools](phase-8a.md) may overlap. Final Phase 8 acceptance still requires Phase 7 completion. Verify allowlisted reads, bounded execution, strict inputs and results, owner isolation, consistent revisions, cancellation and unchanged domain state. Both browser passes must have no retries or skips. FR-AGENT-01 remains outstanding.
+
 | ID | Phase | Required behavior and passing example |
 | --- | --- | --- |
 | FR-PROFILE-01 | 2 | Store student timezone and preferences. A second authenticated session retrieves the same values. Reject invalid zones. |

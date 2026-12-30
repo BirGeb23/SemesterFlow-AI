@@ -74,3 +74,9 @@ December 27, 2026. Fresh npm audits found zero frontend issues and the same seve
 ### Phase 8A reassessment
 
 System npm 11.11.0 also reports exegesis-express 4.0.0 via the already documented deduplicated exegesis 4.3.0 edge. The pinned Node 24 environment (npm 11.21.3) reports seven moderate entries. Both report the same three advisories. The guard remains unchanged. Lockfiles, reachable behavior and conditional boundaries remain unchanged. Registry latest CLI and compatible glob and minimatch still 16.0.1, 10.5.0 and 9.0.9. Frontend production tree and 15 baseline traces excluded the affected tooling. Frontend audit clean, uv audit clean across 65 packages. Continue isolated loopback synthetic Auth only.
+
+### Phase 8A closure
+
+Fresh audit data added GHSA-p9q2-3w37-w9wr (minimatch in TypeScript ESLint and in Firebase tooling under glob and superstatic) and GHSA-q375-c72j-q2hj (tar in the CLI). In-range lockfile updates selected minimatch 11.0.31, its existing helper @isaacs/nonrecursive-glob-match 1.1.14 and tar 8.2.3. No manifest, runtime, override or audit policy changes. Clean installs on Node 24.24.0 and npm 11.21.3 verified installed versions. Frontend including development dependencies and backend audits were clean. No affected tooling appeared in the frontend production tree or 15 fresh build traces.
+
+The CLI audit returned to seven moderate entries from the original three advisories. Neither new finding remains. The previously documented npm parent-count difference does not account for new advisory IDs. Only the original conditional acceptance continues. CLI 16.0.1 with the patched tree passed synthetic registration, sign-in and deletion on a separate 127.0.0.1 emulator. The existing local emulator was left running to preserve in-memory accounts. Restart it normally after testing to load refreshed files. No production use, real identities, packaging or deployment.

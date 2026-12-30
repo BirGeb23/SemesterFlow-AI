@@ -120,9 +120,11 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 ## Phase 8 — Function-calling agent
 
-**Approved Phase 8A dependency exception.** Phase 7 remains open (7B deferred, 7C pending). Only [offline read-only tools](docs/phase-8a.md) may overlap. Final Phase 8 acceptance still requires Phase 7 completion. Only offline reads, typed mock calls, authorization, validation, evidence and a local review are authorized. All later milestones require separate approval.
+**Approved Phase 8A dependency exception.** Phase 7 remains open (7B deferred, 7C pending). Within 8A only [offline read-only tools](docs/phase-8a.md) may overlap. Final Phase 8 acceptance still requires Phase 7 completion. For 8A only offline reads, typed mock calls, authorization, validation, evidence and a local review are authorized. All later milestones require separate approval.
 
 **Approved Phase 8B exception.** In addition to the unchanged 8A reads, allow only local synthetic scripted Gemini calls to `generate_schedule` and `generate_recovery_plan` following separate authenticated student intent for that exact draft. Only owner-bound draft versions, associated sessions, recovery events and reconciliation reads are authorized. Decisions and progress remain student-only. Require replay, rollback and restart verification on schema 0008 before UI work. Phase 7B stays deferred and 7C pending. Final Phase 8 acceptance requires completed Phase 7.
+
+**8B engineering review** — [Implementation, limits, evidence and walkthrough](docs/phase-8b.md). The schema checkpoint passed before UI work. The scripted tools are implemented for review. Personal verification and explicit merge authorization are pending. Keep subsequent work on hold.
 
 **Depends on** Phase 7 for final acceptance. The owner accepted [Phase 8A](docs/phase-8a.md#owner-acceptance), complete on merge of [PR #13](https://github.com/BirGeb23/SemesterFlow-AI/pull/13). Final Phase 8 acceptance is pending.
 

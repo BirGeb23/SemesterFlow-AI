@@ -1942,3 +1942,77 @@ def test_assisted_malformed_projection(
         ask(api, op)
     assert not api.read("agent/recent-drafts")["drafts"]
     assert check_status(api, op)["outcome"] == "unknown"
+
+
+def test_pending_scope_capacity_and_expiration(monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi import HTTPException
+
+    from app.services import proposal_limits as limits
+
+    monkeypatch.setattr(limits, "pending", {})
+    monkeypatch.setattr(limits, "monotonic", lambda: 1.0)
+    owner, session, key = uuid4(), uuid4(), uuid4()
+    for _ in range(63):
+        limits.prepare(uuid4(), uuid4(), uuid4(), "context")
+    limits.prepare(owner, key, session, "first")
+    limits.prepare(owner, key, session, "replacement")
+    assert len(limits.pending) == 64
+    with pytest.raises(HTTPException) as full:
+        limits.prepare(uuid4(), key, session, "first")
+    assert full.value.status_code == 429
+    for grant, signature in [(uuid4(), "replacement"), (session, "first")]:
+        with pytest.raises(HTTPException) as denied:
+            limits.consume(owner, key, grant, signature)
+        assert denied.value.status_code == 409
+    assert limits.consume(owner, key, session, "replacement") == 61.0
+    with pytest.raises(HTTPException):
+        limits.consume(owner, key, session, "replacement")
+    monkeypatch.setattr(limits, "monotonic", lambda: 61.0)
+    limits.prepare(owner, key, session, "fresh")
+    assert set(limits.pending) == {owner}
+
+
+def test_manual_and_scripted_share_slots(api: Client) -> None:
+    from app.services import proposal_limits as limits
+
+    schedule_setup(api)
+    op = scope(api)
+    with limits.worker(uuid4(), uuid4()), limits.worker(uuid4(), uuid4(), True):
+        ask(api, op, 429)
+        api.send_data("schedules/generate", {"days": 1}, status=429)
+        assert not api.read("agent/recent-drafts")["drafts"]
+    ask(api, op, 409)
+    assert ask(api, scope(api))["outcome"] == "committed"
+    assert not limits.workers
+
+
+def test_proposal_body_boundary(api: Client) -> None:
+    for size, expected in ((4096, 422), (4097, 413)):
+        response = api.post(
+            "agent/proposal-scope",
+            content=b"{}".ljust(size),
+            headers={
+                "Content-Type": "application/json",
+                "Idempotency-Key": str(uuid4()),
+            },
+        )
+        assert response.status_code == expected
+
+
+def test_inflight_status_during_calculation(
+    api: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.scheduling.engine import generate
+    from app.scheduling.model import Proposal, Snapshot
+
+    schedule_setup(api)
+    op = scope(api)
+
+    def inspect(s: Snapshot) -> Proposal:
+        assert check_status(api, op)["outcome"] == "in_flight"
+        assert check_status(api, op, True)["outcome"] == "unknown"
+        return generate(s)
+
+    monkeypatch.setattr(proposals, "generate", inspect)
+    assert ask(api, op)["outcome"] == "committed"
+    assert check_status(api, op)["outcome"] == "committed"

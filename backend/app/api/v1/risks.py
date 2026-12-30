@@ -58,6 +58,10 @@ def reviewed(repo: Store, row: Row, s: Snapshot) -> tuple[Snapshot, Proposal] | 
 
 @router.get("/risks")
 def risks(repo: Store, now: Clock, scope: Annotated[Scope, Query()]) -> Row:
+    return analysis(repo, now, scope)[2]
+
+
+def analysis(repo: Store, now: Clock, scope: Scope) -> tuple[Row, Snapshot, Row]:
     active = plans.current(repo)
     data = workspace(repo)
     prefs = PreferenceView.model_validate(
@@ -110,10 +114,14 @@ def risks(repo: Store, now: Clock, scope: Annotated[Scope, Query()]) -> Row:
     except Review:
         issue = "reservation_conflict"
     plan = reviewed(repo, active, s) if active else None
-    return assess(
+    return (
+        data,
         s,
-        plan,
-        exhausted=frozenset(exhausted),
-        stale=bool(active and not plan),
-        issue=issue,
+        assess(
+            s,
+            plan,
+            exhausted=frozenset(exhausted),
+            stale=bool(active and not plan),
+            issue=issue,
+        ),
     )

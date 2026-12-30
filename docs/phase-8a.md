@@ -1,0 +1,3 @@
+# Phase 8A · Offline read-only tools
+
+Owner-approved exception to Phase 7 sequencing for five offline reads only. Estimate 3–5 engineering days including integration and regression work. Reuse Phase 3 workspace and progress, Phase 4 calendar and Phase 5 risk snapshot under the existing principal lock. Add one strict mock function-call boundary and a compact synthetic demonstration. No migrations, new dependencies, provider transport or model authority. Test isolation, validation, stale reads, failure and unchanged data, benchmark each projection and run both browser passes. Final Phase 8 acceptance requires completion of Phase 7 including deferred 7B and pending 7C.

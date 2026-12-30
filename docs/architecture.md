@@ -161,6 +161,9 @@ Before provider integration, review Gemini model selection, usage limits and dat
 
 **Future decomposition after approval.** Gemini proposes actionable steps, dependencies and optional duration estimates. Validate types, bounds and dependency order. The backend computes totals and displays discrepancies for student review. Gemini cannot calculate authoritative remaining workload or certify feasibility.
 
+
+**Approved Phase 8A dependency exception.** Phase 7 remains open (7B deferred, 7C pending). Only [offline read-only tools](phase-8a.md) may overlap. Final Phase 8 acceptance still requires Phase 7 completion. One emulator-only request binds a server session, owner lock, authoritative clock, timezone, revision and horizon across five read projections. No provider transport, proposal tools or domain writes.
+
 **Agent loop.** Authenticate the student, select minimal context, ask Gemini for a typed tool request, validate the allowlisted name and arguments, authorize each referenced object, invoke the service, then return a minimal typed result for explanation. Cap tool calls, retries, time and payload size. Stop safely on invalid requests or provider failure. Render authoritative numbers from service responses.
 
 | Tool class | Examples | Allowed effect |

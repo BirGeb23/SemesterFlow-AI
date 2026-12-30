@@ -120,6 +120,9 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 ## Phase 8 — Function-calling agent
 
+**Approved Phase 8A dependency exception.** Phase 7 remains open (7B deferred, 7C pending). Only [offline read-only tools](docs/phase-8a.md) may overlap. Final Phase 8 acceptance still requires Phase 7 completion. Only offline reads, typed mock calls, authorization, validation, evidence and a local review are authorized. All later milestones require separate approval.
+
+
 **Depends on** Phase 7.
 
 - [ ] Register read and proposal functions with scoped authorization, validated arguments and bounded execution.

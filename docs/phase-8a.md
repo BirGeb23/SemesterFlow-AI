@@ -79,6 +79,20 @@ Regression benchmarks across 10, 50 and 100 tasks over 7 and 14 days recorded ma
 | Bounded behavior | Saturation, duplicate calls, disconnect, timing, strict arguments, oversized output and invalid negative minutes tested. Existing guard checks unchanged. |
 | Local regression | 196 backend passes including 28 focused tool cases and extended identity tests. 30 frontend passes. Schema 0008, Alembic check, lint, formatting, types and production build passed. Existing TestClient deprecation warning remains. |
 | Security | [Firebase decision](phase-2-security.md#phase-8a-reassessment) unchanged. No external model traffic or spend. Hosted C disabled. |
-| Personal review and merge | Pending separate owner review and authorization. |
+| Personal review and merge | All three scenarios passed. Owner accepted offline scope, effective on merge of [PR #13](https://github.com/BirGeb23/SemesterFlow-AI/pull/13). |
 
 Phase 7B remains deferred and 7C pending. Keep PDF containment and ingestion, independent human labels, unseen evaluation, developer and audience eligibility, data handling, actual extraction and decomposition quality, separate budget and final integration acceptance open. Gemini 3.5 Flash-Lite remains provisional. No paid requests authorized. Final Phase 8 and all later work remain gated.
+
+## Owner acceptance
+
+The owner confirmed all three personal checks and accepted the five read-only tools, session controls, typed mock calls, snapshot checks, limits, state preservation, demonstration and evidence within offline scope.
+
+| Scenario | Owner-confirmed result |
+| --- | --- |
+| A · Deadline shortage | Passed. The 90-minute assignment had 60 minutes before its deadline and a 30-minute shortage. |
+| B · Missing information | Passed. The unresolved deadline and unknown estimate remained visible alongside the known shortage. |
+| C · Read-only integrity | Passed. Repeated checks preserved records, progress and schedule state. |
+
+308 successful executions. The [reviewed implementation](https://github.com/BirGeb23/SemesterFlow-AI/commit/c3300215b3c69a007090bab90ffabd3ab86d3a89) passed [hosted A and B](https://github.com/BirGeb23/SemesterFlow-AI/actions/runs/52666484515). At closure 196 backend tests including PostgreSQL and emulator integration and 30 frontend tests passed again. Build, lint, formatting, type checks and Alembic consistency at 0008 passed. The saved Mac report was rechecked for 82 successful executions across 41 journeys including all 35 historical journeys, exactly two passes each with no retries, failures, skips, flakes or runner errors. Retained browser evidence applies because the [tooling fix](phase-2-security.md#phase-8a-closure) changed no application code, production packages, browser tests or fixtures. See PR #13 for individual results. Hosted C remains disabled.
+
+These limitations are accepted for offline development only. Scripted selection gives no evidence of actual Gemini reasoning. Cooperative timeouts may reject a result after synchronous work finishes. Measurements used a small synthetic dataset. Maximum-workload tool performance and production concurrency remain unmeasured. The [Phase 7 contention miss](phase-7-offline.md) and Starlette TestClient deprecation warning remain. No production or final agent acceptance.

@@ -1,6 +1,6 @@
 # Phase 8B · Student-requested offline drafts
 
-Engineering review only. The owner accepted 8A through PR #13. The starting branch matched main at `47d781736c7baa236272abd1914aa1e524169a2f`, with [hosted A and B](https://github.com/BirGeb23/SemesterFlow-AI/actions/runs/52674420031) green. The limited exception was recorded in `34d8941` before implementation. No dependency, schema, deployment, provider or calendar changes.
+Offline engineering accepted by the owner, effective on merge of [PR #14](https://github.com/BirGeb23/SemesterFlow-AI/pull/14). The owner accepted 8A through PR #13. The starting branch matched main at `47d781736c7baa236272abd1914aa1e524169a2f`, with [hosted A and B](https://github.com/BirGeb23/SemesterFlow-AI/actions/runs/52674420031) green. The limited exception was recorded in `34d8941` before implementation. No dependency, schema, deployment, provider or calendar changes.
 
 ## Owner acceptance of the personal review
 
@@ -12,7 +12,13 @@ The owner formally accepted all three scenarios on the application reviewed at `
 | Academic Recovery Mode | 8/8 | Removed morning availability, selected Availability changed, checked scope and generated alternatives, saw the original remain active, confirmed 90 minutes remaining, rejected without replacement, regenerated and approved one option, verified that option after reload. |
 | Unknown workload and partial approval | 6/6 | Created Reading without an estimate, requested a draft, saw unknown workload, saw unresolved work, verified acknowledgement was required, rejected without changing the active plan. |
 
-Engineering closure and merge require separate approval. The seven tools and all application code remain unchanged.
+## Formal offline engineering acceptance
+
+The owner accepted the five offline reads and two student-requested draft tools at `097139505a667882802d84563c6a81a529fec751`. This includes the existing-schema checkpoint, explicit consent, ownership, transaction integrity, cancellation, rollback, restart reconciliation, independent validation and preservation of academic state. The acceptance matrix below records the original 391 executions. The 660 warm benchmark requests, 22 personal checks, 27 guard tests and 147 backend regressions remain separate. The latter overlap prior coverage. The owner also accepted the fresh build, production dependency and trace exclusions and [hosted A and B](https://github.com/BirGeb23/SemesterFlow-AI/actions/runs/52901552701).
+
+Closure checks repeated the guard tests, live audits, dependency and artifact checks, supported-release review and schema-head verification. Application sources, manifests, lockfiles and workflows were unchanged. See [the security record](phase-8b-security.md) for the inferred attachment timestamp and earlier termination rules. No compatible fix was found at review. A green run represents policy compliance only. The next phase review terminates the temporary approval even before the maximum date. Do not rely on the calendar check alone. The original three advisories retain their own conditions.
+
+The offline memory limitation remains accepted only within its recorded scope. Revisit a successful full 32 MiB trace before release. Neither Phase 7 nor final Phase 8 is complete.
 
 ## Try it locally
 
@@ -152,9 +158,9 @@ python3 tools/audit.py
 | Frontend | 37 passed including seven additional tests. Production build, ESLint, Prettier and TypeScript passed. Ruff lint and format and mypy passed. |
 | Browser and HTTP | All 53 journeys passed twice. No retries, skips, flakes, failures or runner errors. Total local test executions were 248 + 37 + 106 = 391, excluding benchmarks, focused reruns and hosted checks. |
 | Local performance | Warm latency, status, contention and busy-response limits passed. Offline instrumentation limitation conditionally accepted. Successful 32 MiB end-to-end trace unverified. See segmented measurements above. |
-| Security | Three prior and two temporary conditional findings, zero resolved. Reassess before closure and no later than 2027-01-30T04:24:10Z. 27 guard tests and 147 backend regression cases passed. |
+| Security | Three prior and two temporary conditional findings, zero resolved. Reassessed at closure. Temporary approval ends at next phase review or earlier triggers, at latest 2027-01-30T04:24:10Z. 27 guard tests and 147 backend regression cases passed. |
 | CI | Only hosted quality and database jobs enabled. Check the PR for current results. No hosted browser job. |
-| Owner review and acceptance | Personal review accepted 22/22. Engineering and merge pending final review and explicit authorization. No later phase authorized. |
+| Owner review and acceptance | Personal review accepted 22/22. Offline engineering accepted effective on merge of PR #14. Subsequent implementation requires new authorization. |
 
 The browser suite tests revision and base changes before submission. Backend fault injection tests changes during calculation. The recovery and risk regressions supplement the narrow-screen check. That journey directly asserts a preserved lock, keyboard use, unknown work and partial acknowledgement. It does not separately assert every protected-time rule or the heuristic-gap wording. A duplicate HTTP submission exercises concurrency independently of the component's click guard.
 

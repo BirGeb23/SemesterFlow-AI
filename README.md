@@ -8,7 +8,7 @@ The United States is the intended first market for an eventual public release. I
 
 **[Phase 8A offline review](docs/phase-8a.md)** — Sign into a synthetic account and open Workspace → Offline tools → Run read-only check. Five scripted reads report open coursework, deadlines, time, workload and risk. No live Gemini or academic changes. Phase 8A was accepted after all three personal checks passed and is complete on merge of [PR #13](https://github.com/BirGeb23/SemesterFlow-AI/pull/13). Final Phase 8 acceptance remains pending.
 
-**[Phase 8B personal review](docs/phase-8b.md)** — On Schedule, choose a horizon, then Check draft scope. Review the remaining work, risk and exact request before creating a schedule or recovery draft. Find recent drafts restores unexpired previews after reload. Only your separate decision can activate a plan. Use a single local API process, the emulator and synthetic data. No live provider is connected.
+**[Phase 8B offline drafts](docs/phase-8b.md)** — Offline engineering accepted effective on [PR #14](https://github.com/BirGeb23/SemesterFlow-AI/pull/14) merge. Check the [Auth tooling conditions](docs/phase-8b-security.md) before use. The temporary decision ends at the next phase review or earlier triggers. On Schedule, choose a horizon, then Check draft scope. Review the remaining work, risk and exact request before creating a schedule or recovery draft. Find recent drafts restores unexpired previews after reload. Only your separate decision can activate a plan. Use a single local API process, the emulator and synthetic data. No live provider is connected.
 
 See [offline evaluation and manual examples](docs/phase-7-offline.md) for evidence checks, benchmark limitations and the deferred PDF gate.
 

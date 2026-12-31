@@ -112,9 +112,9 @@ The snapshot, prior sessions, risk input and full deterministic choices compared
 
 ## Security and scope
 
-See the [five-advisory reassessment and pending decisions](phase-8b-security.md).
+See the [five-advisory reassessment and approved boundaries](phase-8b-security.md).
 
-**Follow-up audit blocks merge.** The previous results below apply to the original review. The unchanged CLI lock now reports two additional glob advisories affecting direct 14.0.9 and nested 10.5.0 under archiver-utils and exegesis. [GHSA-ph72-6qx5-m2gq](https://github.com/advisories/GHSA-ph72-6qx5-m2gq) concerns incorrect child filtering (moderate, patched in 15.0.5). [GHSA-w4g8-mp59-hhc3](https://github.com/advisories/GHSA-w4g8-mp59-hhc3) concerns ignored directory traversal (low, patched in 15.0.14). Neither fix fits the locked major ranges. No affected file-selection workflow was identified in local synthetic Auth use. Fresh production tree and 15 trace checks excluded the tooling. Frontend and backend audits remain clean. The original exception cannot cover these additional IDs. Keep the audit guard unchanged and require separate remediation or risk review before merge.
+**Historical audit failure before the two new decisions.** The previous results below apply to the original review. The unchanged CLI lock now reports two additional glob advisories affecting direct 14.0.9 and nested 10.5.0 under archiver-utils and exegesis. [GHSA-ph72-6qx5-m2gq](https://github.com/advisories/GHSA-ph72-6qx5-m2gq) concerns incorrect child filtering (moderate, patched in 15.0.5). [GHSA-w4g8-mp59-hhc3](https://github.com/advisories/GHSA-w4g8-mp59-hhc3) concerns ignored directory traversal (low, patched in 15.0.14). Neither fix fits the locked major ranges. No affected file-selection workflow was identified in local synthetic Auth use. Fresh production tree and 15 trace checks excluded the tooling. Frontend and backend audits remain clean. The original exception cannot cover these additional IDs. The owner separately authorized the temporary decision and exact guard matching documented above.
 
 ### Original audit
 
@@ -152,9 +152,9 @@ python3 tools/audit.py
 | Frontend | 37 passed including seven additional tests. Production build, ESLint, Prettier and TypeScript passed. Ruff lint and format and mypy passed. |
 | Browser and HTTP | All 53 journeys passed twice. No retries, skips, flakes, failures or runner errors. Total local test executions were 248 + 37 + 106 = 391, excluding benchmarks, focused reruns and hosted checks. |
 | Local performance | Warm latency, status, contention and busy-response limits passed. Offline instrumentation limitation conditionally accepted. Successful 32 MiB end-to-end trace unverified. See segmented measurements above. |
-| Security | Blocked by two new tooling advisories. No runtime dependency changes. |
+| Security | Three prior and two temporary conditional findings, zero resolved. Reassess before closure and no later than 2027-01-30T04:24:10Z. 27 guard tests and 147 backend regression cases passed. |
 | CI | Only hosted quality and database jobs enabled. Check the PR for current results. No hosted browser job. |
-| Owner review and acceptance | Personal review accepted 22/22. Engineering and merge pending security resolution and explicit owner authorization. No later phase authorized. |
+| Owner review and acceptance | Personal review accepted 22/22. Engineering and merge pending final review and explicit authorization. No later phase authorized. |
 
 The browser suite tests revision and base changes before submission. Backend fault injection tests changes during calculation. The recovery and risk regressions supplement the narrow-screen check. That journey directly asserts a preserved lock, keyboard use, unknown work and partial acknowledgement. It does not separately assert every protected-time rule or the heuristic-gap wording. A duplicate HTTP submission exercises concurrency independently of the component's click guard.
 

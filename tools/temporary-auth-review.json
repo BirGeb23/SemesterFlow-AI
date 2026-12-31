@@ -1,0 +1,6 @@
+{
+  "scope": "tools/firebase:demo-semesterflow:auth:127.0.0.1:9099:synthetic-offline-only",
+  "approved": "2026-12-31T04:24:10Z",
+  "expires": "2027-01-30T04:24:10Z",
+  "advisories": ["GHSA-ph72-6qx5-m2gq", "GHSA-w4g8-mp59-hhc3"]
+}

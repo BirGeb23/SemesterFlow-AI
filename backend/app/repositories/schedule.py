@@ -184,3 +184,11 @@ def referenced(repo: Records, id: UUID) -> bool:
         )
         is not None
     )
+
+
+def replay(repo: Records, key: UUID, body: Row, group: bool) -> Row | None:
+    """Check both namespaces under the existing owner lock."""
+    target, other = (events, versions) if group else (versions, events)
+    if repo.rows(other, creation_key=key):
+        raise conflict("Operation key already used.")
+    return repo.replay(target, key, body)

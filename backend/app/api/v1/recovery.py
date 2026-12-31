@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from fastapi.encoders import jsonable_encoder
 from pydantic import Field, StrictInt
 
@@ -13,13 +13,14 @@ from app.api.v1.academic import Key, Store
 from app.api.v1.availability import workspace
 from app.api.v1.identity import guard
 from app.api.v1.risks import Scope, risks
-from app.api.v1.schedule import Clock, Decision, Horizon, capacity, capture, view
+from app.api.v1.schedule import Clock, Decision, Horizon, capture, view
 from app.db.schedule import events, versions
 from app.repositories import schedule as plans
 from app.repositories.academic import Row, conflict, fingerprint
 from app.scheduling.calendar import boundaries, instant, minute
-from app.scheduling.model import Review, Session, Snapshot
+from app.scheduling.model import Proposal, Review, Session, Snapshot
 from app.scheduling.recovery import compare, measure
+from app.services.proposal_limits import worker
 
 router = APIRouter(prefix="/api/v1/recovery", dependencies=[Depends(guard)])
 
@@ -124,79 +125,93 @@ def present(repo: Store, event: Row, now: datetime) -> Row:
 @router.post("/preview", status_code=201)
 def preview(repo: Store, key: Key, data: Request, now: Clock) -> Row:
     body = data.model_dump(mode="json")
-    replay = repo.replay(events, key, body)
+    replay = plans.replay(repo, key, body, True)
     if replay:
         return present(repo, replay, now)
-    if not capacity.acquire(blocking=False):
-        raise HTTPException(429, "Scheduling busy.")
-    try:
-        s = capture(repo, data.days, now)
-        if s.base != str(data.base_id) or s.revision != data.revision:
-            raise Review("Active plan or facts changed. Reload.")
-        summary, old, risk = context(repo, s)
-        repo.db.commit()
-        choices = [] if summary["outside"] else compare(s, old, risk)
-        plans.relock(repo, s)
-        replay = repo.replay(events, key, body)
-        if replay:
-            return present(repo, replay, now)
-        event_id = uuid4()
-        expiry = min(
-            [now + timedelta(minutes=30), instant(boundaries(s)[1])]
-            + [instant(b.start) for b in old if instant(b.start) > now]
+    with worker(repo.user.id, key):
+        try:
+            s = capture(repo, data.days, now)
+            if s.base != str(data.base_id) or s.revision != data.revision:
+                raise Review("Active plan or facts changed. Reload.")
+            summary, old, risk = context(repo, s)
+            repo.db.commit()
+            choices = [] if summary["outside"] else compare(s, old, risk)
+            plans.relock(repo, s)
+            replay = plans.replay(repo, key, body, True)
+            if replay:
+                return present(repo, replay, now)
+            event = store_group(repo, key, s, body, summary, old, choices)
+            result = present(repo, event, now)
+            repo.db.commit()
+            return result
+        except Review as e:
+            raise conflict(str(e)) from None
+        finally:
+            repo.db.rollback()
+
+
+def store_group(
+    repo: Store,
+    key: UUID,
+    s: Snapshot,
+    body: Row,
+    summary: Row,
+    old: tuple[Session, ...],
+    choices: list[tuple[Row, Proposal]],
+    operation: Row | None = None,
+) -> Row:
+    now = s.clock
+    event_id = uuid4()
+    expiry = min(
+        [now + timedelta(minutes=30), instant(boundaries(s)[1])]
+        + [instant(b.start) for b in old if instant(b.start) > now]
+    )
+    if any(b.start <= minute(now) < b.end for b in old):
+        expiry = min(expiry, instant(minute(now) + 1))
+    options = []
+    for stats, p in choices:
+        row = plans.store(repo, s, p, uuid4(), body, event_id, stats["strategy"])
+        expiry = min(expiry, row["expires_at"])
+        options.append(dict(**stats, id=str(row["id"]), content=row["content_digest"]))
+    # Keep sibling retention aligned with the earliest group expiry.
+    repo.db.execute(
+        versions.update()
+        .where(versions.c.event_id == event_id)
+        .values(expires_at=expiry)
+    )
+    data_json = jsonable_encoder(
+        dict(
+            **body,
+            summary=summary,
+            options=options,
+            engine=plans.ENGINE,
+            tz=plans.TZ,
+            assessed_at=now,
         )
-        if any(b.start <= minute(now) < b.end for b in old):
-            expiry = min(expiry, instant(minute(now) + 1))
-        options = []
-        for stats, p in choices:
-            row = plans.store(repo, s, p, uuid4(), body, event_id, stats["strategy"])
-            expiry = min(expiry, row["expires_at"])
-            options.append(
-                dict(**stats, id=str(row["id"]), content=row["content_digest"])
-            )
-        # Keep sibling retention aligned with the earliest group expiry.
+    )
+    digest = fingerprint(
+        dict(event=event_id, owner=s.owner, evidence=data_json, expiry=expiry)
+    )
+    event = dict(
         repo.db.execute(
-            versions.update()
-            .where(versions.c.event_id == event_id)
-            .values(expires_at=expiry)
-        )
-        data_json = jsonable_encoder(
-            dict(
-                **body,
-                summary=summary,
-                options=options,
-                engine=plans.ENGINE,
-                tz=plans.TZ,
-                assessed_at=now,
+            events.insert()
+            .values(
+                id=event_id,
+                user_id=repo.user.id,
+                creation_key=key,
+                fingerprint=fingerprint(operation or body),
+                base_id=UUID(body["base_id"]),
+                evidence=data_json,
+                digest=digest,
+                expires_at=expiry,
+                purge_after=expiry + timedelta(days=7),
             )
+            .returning(events)
         )
-        digest = fingerprint(
-            dict(event=event_id, owner=s.owner, evidence=data_json, expiry=expiry)
-        )
-        event = dict(
-            repo.db.execute(
-                events.insert()
-                .values(
-                    id=event_id,
-                    user_id=repo.user.id,
-                    creation_key=key,
-                    fingerprint=fingerprint(body),
-                    base_id=data.base_id,
-                    evidence=data_json,
-                    digest=digest,
-                    expires_at=expiry,
-                    purge_after=expiry + timedelta(days=7),
-                )
-                .returning(events)
-            )
-            .mappings()
-            .one()
-        )
-        return present(repo, event, now)
-    except Review as e:
-        raise conflict(str(e)) from None
-    finally:
-        capacity.release()
+        .mappings()
+        .one()
+    )
+    return event
 
 
 @router.get("/{id}")

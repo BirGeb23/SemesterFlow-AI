@@ -515,3 +515,145 @@ async def populate(client: httpx.AsyncClient) -> None:
         revision=(await client.get("availability")).json()["revision"],
     )
     assert event["options"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("fault", ["success", "revoke", "erase", "restart"])
+async def test_authenticated_draft_boundary(
+    monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    from datetime import UTC, datetime
+
+    from app.api.v1 import proposals
+    from app.api.v1.schedule import clock
+    from app.db.models import AuthSession
+    from app.db.schedule import versions
+    from app.scheduling.engine import generate
+    from app.scheduling.model import Proposal, Snapshot
+    from app.services.sessions import digest
+
+    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv("DB_TARGET", "test")
+    monkeypatch.setenv("AUTH_MODE", "emulator")
+    monkeypatch.setenv("FIREBASE_AUTH_EMULATOR_HOST", "127.0.0.1:9099")
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", '["http://localhost:3000"]')
+    app = create_app()
+    app.dependency_overrides[clock] = lambda: datetime(2027, 1, 11, 8, tzinfo=UTC)
+    account = synthetic()
+    uid = None
+    base = "https://localhost:3000/api/v1/"
+    key = str(uuid4())
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url=base
+        ) as client:
+            assert (
+                await mutate(client, "POST", "auth/register", account)
+            ).status_code == 201
+            uid = app.state.provider.exchange(
+                Credentials.model_validate(account), False
+            )
+            term = (
+                await mutate(
+                    client,
+                    "POST",
+                    "terms",
+                    dict(title="Term", starts_on="2027-01-01", ends_on="2027-05-31"),
+                )
+            ).json()
+            course = (
+                await mutate(
+                    client, "POST", "courses", dict(title="Lab", term_id=term["id"])
+                )
+            ).json()
+            assert (
+                await mutate(
+                    client,
+                    "POST",
+                    "assignments",
+                    dict(
+                        title="Report",
+                        course_id=course["id"],
+                        initial_estimate_minutes=60,
+                        deadline=dict(day="2027-01-13", clock="15:00", zone="UTC"),
+                    ),
+                )
+            ).status_code == 201
+            rev = (await client.get("availability")).json()["revision"]
+            intent = dict(
+                revision=rev,
+                base_id=None,
+                call=dict(id="first", name="generate_schedule", args=dict(days=7)),
+            )
+
+            async def post(path: str, body: Any) -> httpx.Response:
+                csrf = (await client.get("auth/csrf")).json()["csrf"]
+                return await client.post(
+                    "agent/" + path,
+                    json=body,
+                    headers={
+                        "origin": "http://localhost:3000",
+                        "X-CSRF-Token": csrf,
+                        "Idempotency-Key": key,
+                    },
+                )
+
+            scope = await post("proposal-scope", intent)
+            assert scope.status_code == 200
+            assert (
+                await client.post("agent/proposal-intents", json=scope.json())
+            ).status_code == 403
+            token = digest(client.cookies["sf_session"])
+
+            def race(s: Snapshot) -> Proposal:
+                result = generate(s)
+                with Session(app.state.engine) as db:
+                    if fault == "revoke":
+                        row = db.scalars(
+                            select(AuthSession).where(AuthSession.token_digest == token)
+                        ).one()
+                        row.revoked_at = datetime.now(UTC)
+                    elif fault == "erase":
+                        db.execute(delete(User).where(User.firebase_uid == uid))
+                    db.commit()
+                return result
+
+            monkeypatch.setattr(proposals, "generate", race)
+            response = await post("proposal-intents", scope.json())
+            if fault in ("erase", "revoke"):
+                assert response.status_code == 401
+                with Session(app.state.engine) as db:
+                    assert (
+                        db.scalar(
+                            select(versions.c.id).where(versions.c.creation_key == key)
+                        )
+                        is None
+                    )
+                return
+            assert response.status_code == 200
+            if fault == "restart":
+                app.state.provider.close()
+                app.state.engine.dispose()
+                app = create_app()
+                app.dependency_overrides[clock] = lambda: datetime(
+                    2027, 1, 11, 8, tzinfo=UTC
+                )
+                async with httpx.AsyncClient(
+                    transport=httpx.ASGITransport(app=app),
+                    base_url=base,
+                    cookies=client.cookies,
+                ) as fresh:
+                    lookup = await mutate(
+                        fresh,
+                        "POST",
+                        "agent/proposal-status",
+                        dict(name="generate_schedule", operation=key),
+                    )
+                    assert lookup.json()["receipt"] == response.json()["receipt"]
+    finally:
+        if uid:
+            app.state.provider.delete(uid)
+            with app.state.engine.begin() as db:
+                db.execute(delete(User).where(User.firebase_uid == uid))
+        app.state.provider.close()
+        app.state.engine.dispose()

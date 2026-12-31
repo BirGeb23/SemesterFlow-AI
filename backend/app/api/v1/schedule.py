@@ -1,10 +1,9 @@
 from dataclasses import replace
 from datetime import UTC, datetime
-from threading import BoundedSemaphore
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import Field, StrictBool, StrictInt
 
 from app.api.v1.academic import Key, Store
@@ -21,9 +20,9 @@ from app.scheduling.snapshot import freeze
 from app.scheduling.validator import validate
 from app.schemas.academic import Form, Revision
 from app.schemas.identity import PreferenceView
+from app.services.proposal_limits import worker
 
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(guard)])
-capacity = BoundedSemaphore(2)
 
 
 def clock() -> datetime:
@@ -107,22 +106,23 @@ def detail(repo: Store, id: UUID, now: Clock) -> Row:
 @router.post("/schedules/generate", status_code=201)
 def preview(repo: Store, key: Key, data: Horizon, now: Clock) -> Row:
     body = data.model_dump()
-    prior = repo.replay(versions, key, body)
+    prior = plans.replay(repo, key, body, False)
     if prior:
         return view(repo, prior, now)
-    if not capacity.acquire(blocking=False):
-        raise HTTPException(429, "Scheduling busy. Retry shortly.")
-    try:
-        s = capture(repo, data.days, now)
-        repo.db.commit()
-        result = generate(s)
-        plans.relock(repo, s)
-        prior = repo.replay(versions, key, body)
-        return view(repo, prior or plans.store(repo, s, result, key, body), now)
-    except Review as err:
-        raise conflict(str(err)) from None
-    finally:
-        capacity.release()
+    with worker(repo.user.id, key):
+        try:
+            s = capture(repo, data.days, now)
+            repo.db.commit()
+            result = generate(s)
+            plans.relock(repo, s)
+            prior = plans.replay(repo, key, body, False)
+            draft = view(repo, prior or plans.store(repo, s, result, key, body), now)
+            repo.db.commit()
+            return draft
+        except Review as err:
+            raise conflict(str(err)) from None
+        finally:
+            repo.db.rollback()
 
 
 def decision(

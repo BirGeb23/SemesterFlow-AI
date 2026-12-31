@@ -24,7 +24,7 @@ def create_browser_app() -> FastAPI:
             2027,
             1,
             11,
-            13 if request.headers.get("x-test-time") == "later" else 8,
+            {"later": 13, "missed": 11}.get(request.headers.get("x-test-time", ""), 8),
             tzinfo=UTC,
         )
 

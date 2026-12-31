@@ -161,7 +161,11 @@ Before provider integration, review Gemini model selection, usage limits and dat
 
 **Future decomposition after approval.** Gemini proposes actionable steps, dependencies and optional duration estimates. Validate types, bounds and dependency order. The backend computes totals and displays discrepancies for student review. Gemini cannot calculate authoritative remaining workload or certify feasibility.
 
-**Approved Phase 8A dependency exception.** Phase 7 remains open (7B deferred, 7C pending). Only [offline read-only tools](phase-8a.md) may overlap. Final Phase 8 acceptance still requires Phase 7 completion. One emulator-only request binds a server session, owner lock, authoritative clock, timezone, revision and horizon across five read projections. No provider transport, proposal tools or domain writes.
+**Approved Phase 8A dependency exception.** Phase 7 remains open (7B deferred, 7C pending). Within 8A only [offline read-only tools](phase-8a.md) may overlap. Final Phase 8 acceptance still requires Phase 7 completion. One emulator-only request binds a server session, owner lock, authoritative clock, timezone, revision and horizon across five read projections. No provider transport, proposal tools or domain writes.
+
+**Approved Phase 8B exception.** In addition to the unchanged 8A reads, allow only local synthetic scripted Gemini calls to `generate_schedule` and `generate_recovery_plan` following separate authenticated student intent for that exact draft. Only owner-bound draft versions, associated sessions, recovery events and reconciliation reads are authorized. Decisions and progress remain student-only. Require replay, rollback and restart verification on schema 0008 before UI work. Phase 7B stays deferred and 7C pending. Final Phase 8 acceptance requires completed Phase 7.
+
+**8B transaction boundary** — The emulator-only FastAPI controller issues a disposable scope for the authenticated session. A separate student request consumes it. No proposal route belongs to the read dispatcher. Release the initial user lock after capturing the planning snapshot, calculate and validate outside the write transaction, then resolve and lock the session and owner again. A revocation, erasure or edit committed first blocks persistence. If the final locks are taken first, the write commits or rolls back before the competing change. Account deletion still cascades. Cross-table key lookup under this lock and existing creation fingerprints distinguish manual and assisted calls. Use a fresh authenticated connection for an ambiguous commit. See [8B contracts and recovery](phase-8b.md).
 
 **Agent loop.** Authenticate the student, select minimal context, ask Gemini for a typed tool request, validate the allowlisted name and arguments, authorize each referenced object, invoke the service, then return a minimal typed result for explanation. Cap tool calls, retries, time and payload size. Stop safely on invalid requests or provider failure. Render authoritative numbers from service responses.
 
@@ -194,6 +198,7 @@ Use JSON under `/api/v1` with multipart PDF uploads, ISO 8601 timestamps with of
 | Progress and recovery | Use existing assignment work logs, then POST /recovery/preview and /recovery/{id}/apply or /reject |
 | AI review | [Implemented offline endpoints](phase-7.md) for import, content, analyze, review, steps, estimates, confirmation and rejection. |
 | Offline 8A | POST /agent/mock with one to five authenticated reads. See the [tool registry](phase-8a.md#contract-and-scope). |
+| Offline 8B | POST /agent/proposal-scope, POST /agent/proposal-intents, POST /agent/proposal-status, GET /agent/recent-drafts |
 | Agent (future) | POST /agent/messages, GET /ai-proposals/{id}, POST /ai-proposals/{id}/approve or /reject |
 | Calendar, deferred | GET /calendar/connect and /calendar/callback, DELETE /calendar/connection, POST /calendar/preview and /calendar/change-sets/{id}/approve or /reject |
 

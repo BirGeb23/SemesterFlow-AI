@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.api.v1 import agent
+from app.api.v1 import agent, proposals
 from app.api.v1.academic import router
 from app.api.v1.availability import router as availability_router
 from app.api.v1.identity import DB, current
@@ -71,6 +71,7 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[Client]:
     app.include_router(schedule_router)
     app.include_router(risk_router)
     app.include_router(agent.router)
+    app.include_router(proposals.router)
     app.include_router(recovery_router)
     app.include_router(intelligence_router)
     ids = [uuid4(), uuid4()]
@@ -83,6 +84,7 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[Client]:
 
     app.dependency_overrides[current] = principal
     monkeypatch.setattr(agent, "current", principal)
+    monkeypatch.setattr(proposals, "current", principal)
 
     @app.get("/api/v1/revision")
     def revision(db: DB) -> int:
@@ -1520,3 +1522,497 @@ def test_agent_response_limit(api: Client) -> None:
     assert "answers" not in invoke(api, query, 409)
     query["calls"][0]["args"]["limit"] = 5
     assert invoke(api, query)["answers"][0]["result"]["next_offset"] == 5
+
+
+def scope(api: Client, group: bool = False, key: str | None = None) -> tuple[str, Row]:
+    active = api.read("schedules/current")
+    data = dict(
+        revision=api.read("revision"),
+        base_id=active["id"] if active else None,
+        call=dict(
+            id="c",
+            name="generate_recovery_plan" if group else "generate_schedule",
+            args={"days": 1, "reason": "deadline"} if group else {"days": 1},
+        ),
+    )
+    key = key or str(uuid4())
+    return key, api.send_data("agent/proposal-scope", data, status=200, key=key)
+
+
+def ask(
+    api: Client, op: tuple[str, Row], status: int = 200, other: bool = False
+) -> Row:
+    return dict(
+        api.send_data(
+            "agent/proposal-intents", op[1], status=status, key=op[0], other=other
+        )
+    )
+
+
+def check_status(api: Client, op: tuple[str, Row], other: bool = False) -> Row:
+    return dict(
+        api.send_data(
+            "agent/proposal-status",
+            dict(operation=op[0], name=op[1]["call"]["name"]),
+            status=200,
+            other=other,
+        )
+    )
+
+
+def seed_group(api: Client) -> Row:
+    schedule_setup(api, 60)
+    base = generate_plan(api)
+    decide(api, base)
+    change(
+        api, task(api, 60), deadline=dict(day="2027-01-11", clock="10:00", zone="UTC")
+    )
+    return base
+
+
+@pytest.mark.parametrize("group", [True, False])
+def test_assisted_checkpoint(api: Client, group: bool) -> None:
+    seed_group(api)
+    op = scope(api, group)
+    before = api.read("workspace"), api.read("schedules/current")
+    result = ask(api, op)
+    assert result["outcome"] == "committed"
+    assert len(result["summary"]["options"]) == (2 if group else 1)
+    assert (
+        ask(api, op)["receipt"] == result["receipt"] == check_status(api, op)["receipt"]
+    )
+    assert api.read("agent/recent-drafts")["drafts"] == [result["receipt"]]
+    assert check_status(api, op, True)["outcome"] == "unknown"
+    ask(api, op, 409, True)
+    ask(api, scope(api, not group, op[0]), 409)
+    api.send_data("schedules/generate", dict(days=1), status=409, key=op[0])
+    op[1]["call"]["args"]["days"] = 2
+    ask(api, op, 409)
+    assert before == (api.read("workspace"), api.read("schedules/current"))
+
+
+@pytest.mark.parametrize("group", [True, False])
+def test_assisted_atomic(
+    api: Client, monkeypatch: pytest.MonkeyPatch, group: bool
+) -> None:
+    from sqlalchemy.exc import OperationalError
+
+    from app.db.schedule import events, sessions
+
+    seed_group(api)
+    op = scope(api, group)
+
+    def rows() -> list[Any]:
+        with Session(api.app.state.engine) as db:
+            return [
+                sorted(map(str, db.execute(select(t)).all()))
+                for t in (versions, sessions, events)
+            ]
+
+    before = rows()
+    original = plans.store
+
+    def fail(*args: Any, **kwargs: Any) -> None:
+        original(*args, **kwargs)
+        raise OperationalError(None, None, RuntimeError())
+
+    monkeypatch.setattr(plans, "store", fail)
+    assert ask(api, op, 409)["outcome"] == "rolled_back"
+    assert rows() == before and check_status(api, op)["outcome"] == "unknown"
+
+
+@pytest.mark.parametrize("group", [True, False])
+def test_assisted_restart(api: Client, group: bool) -> None:
+    import json
+    import subprocess
+    import sys
+
+    from app.services import proposal_limits
+
+    seed_group(api)
+    op = scope(api, group)
+    saved = ask(api, op)["receipt"]
+    lost = scope(api, group)
+    proposal_limits.pending.clear()
+    ask(api, lost, 409)
+    with Session(api.app.state.engine) as db:
+        owner = db.scalar(
+            select(versions.c.user_id).where(
+                versions.c.id == api.read("schedules/current")["id"]
+            )
+        )
+    code = """
+import sys,json
+from uuid import UUID
+from datetime import UTC,datetime
+from sqlalchemy.orm import Session
+from app.db.connection import connect
+from app.core.config import Settings
+from app.db.models import User
+from app.repositories.academic import Records
+from app.api.v1.proposals import lookup
+from app.schemas.proposals import Lookup
+from app.services.proposal_limits import pending
+assert not pending
+owner,key,name=json.load(sys.stdin)
+with Session(connect(Settings())) as db:
+ repo=Records(db,db.get_one(User,UUID(owner)))
+ print(lookup(repo,Lookup(operation=key,name=name),datetime(2027,1,11,8,tzinfo=UTC)).model_dump_json())
+"""
+    output = subprocess.check_output(
+        [sys.executable, "-c", code],
+        input=json.dumps([str(owner), op[0], op[1]["call"]["name"]]),
+        text=True,
+    )
+    assert json.loads(output)["receipt"] == saved
+    assert ask(api, op)["receipt"] == saved
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("name", "activate"),
+        ("name", "apply"),
+        ("name", "reject"),
+        ("name", "get_available_time"),
+        ("id", "!"),
+        ("id", "a" * 33),
+        ("id", ""),
+        ("name", "generate_recovery_plan"),
+        ("days", True),
+        ("days", "1"),
+        ("days", 1.5),
+        ("days", 15),
+        ("days", 0),
+        ("owner", "override"),
+        ("sql", "select"),
+        ("token", "override"),
+        ("approval", True),
+        ("reason", "other"),
+        ("url", "https://example.test"),
+        ("completed", True),
+    ],
+)
+def test_assisted_contract(api: Client, field: str, value: Any) -> None:
+    call = dict(id="a", name="generate_schedule", args={"days": 1})
+    target: Any = call if field in ("name", "id") else call["args"]
+    target[field] = value
+    api.send_data(
+        "agent/proposal-scope", dict(call=call, base_id=None, revision=0), status=422
+    )
+
+
+def test_assisted_concurrent(api: Client) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    schedule_setup(api)
+    key, data = scope(api)
+
+    def submit(_: int) -> int:
+        return int(
+            api.post(
+                "agent/proposal-intents", json=data, headers={"Idempotency-Key": key}
+            ).status_code
+        )
+
+    with ThreadPoolExecutor(20) as pool:
+        statuses = list(pool.map(submit, range(20)))
+    assert 200 in statuses and set(statuses) <= {200, 409, 429}
+    assert len(api.read("agent/recent-drafts")["drafts"]) == 1
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "commit",
+        "lost",
+        "stale",
+        "revoked",
+        "erased",
+        "base",
+        "expired",
+        "compute",
+        "cancel",
+        "before_commit",
+    ],
+)
+def test_assisted_races(
+    api: Client, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    from fastapi import HTTPException
+
+    from app.scheduling.engine import generate
+    from app.scheduling.model import Proposal, Snapshot
+    from app.services import proposal_limits
+
+    path = schedule_setup(api)
+    replacement = generate_plan(api)
+    op = scope(api)
+    if fault in ("commit", "lost"):
+
+        def disconnect(db: Session) -> None:
+            if fault == "lost":
+                db.commit()
+            raise OSError()
+
+        monkeypatch.setattr(proposals, "publish", disconnect)
+        result = ask(api, op)
+        assert result["outcome"] == ("committed" if fault == "lost" else "unknown")
+        assert result["receipt"] == check_status(api, op)["receipt"]
+        return
+
+    def race(s: Snapshot) -> Proposal:
+        if fault == "stale":
+            change(api, path, priority="high")
+        if fault == "base":
+            decide(api, replacement)
+        if fault == "erased":
+            with api.app.state.engine.begin() as connection:
+                connection.execute(delete(User).where(User.id == s.owner))
+        return generate(s)
+
+    monkeypatch.setattr(proposals, "generate", race)
+    if fault in ("revoked", "erased"):
+
+        def revoked(req: Request, db: Session) -> None:
+            if fault == "erased":
+                assert db.get(User, next(iter(proposal_limits.workers))) is None
+            raise HTTPException(401)
+
+        monkeypatch.setattr(proposals, "current", revoked)
+    if fault == "expired":
+        monkeypatch.setattr(proposal_limits, "monotonic", lambda: 1e12)
+    if fault == "compute":
+        monkeypatch.setattr(
+            proposals, "monotonic", iter([0.0, 0.0, 0.0, 4.0, 5.0]).__next__
+        )
+    if fault in ("cancel", "before_commit"):
+        ticks = iter([False] * (3 if fault == "before_commit" else 0) + [True])
+
+        async def gone(req: Request) -> bool:
+            return next(ticks)
+
+        monkeypatch.setattr(Request, "is_disconnected", gone)
+    result = ask(api, op, 401 if fault in ("revoked", "erased") else 409)
+    if fault in ("cancel", "before_commit"):
+        assert result["outcome"] == "cancelled"
+    if fault != "erased":
+        assert not api.read("agent/recent-drafts")["drafts"]
+
+
+def test_assisted_draft_limit(api: Client) -> None:
+    schedule_setup(api)
+    drafts = [ask(api, scope(api))["receipt"] for _ in range(4)]
+    ask(api, scope(api), 409)
+    assert len(api.read("agent/recent-drafts")["drafts"]) == 4
+    decide(api, drafts[0], "reject")
+    ask(api, scope(api))
+    ask(api, scope(api), 429)
+
+
+def test_assisted_siblings(api: Client) -> None:
+    seed_group(api)
+    op = scope(api, True)
+    r = ask(api, op)["receipt"]
+    url = "recovery/" + r["id"]
+    a, b = api.read(url)["options"]
+    api.send_data(
+        url + "/apply", dict(digest=r["digest"], option_id=a["id"]), status=200
+    )
+    assert api.read("schedules/" + b["id"])["state"] == "rejected"
+    assert ask(api, op)["receipt"]["state"] == "decided"
+    assert not api.read("agent/recent-drafts")["drafts"]
+
+
+@pytest.mark.parametrize("group", [True, False])
+def test_proposal_table_delta(api: Client, group: bool) -> None:
+    from app.db.models import Base
+    from app.db.schedule import events, sessions
+
+    path = schedule_setup(api)
+    plan = generate_plan(api)
+    decide(api, plan)
+    api.send_data(
+        "study-sessions/" + plan["sessions"][0]["id"],
+        dict(revision=1, locked=True),
+        "PATCH",
+        200,
+    )
+    log_work(api, path, 10)
+
+    def state() -> dict[str, set[str]]:
+        with Session(api.app.state.engine) as db:
+            return {
+                name: set(map(str, db.execute(select(table)).all()))
+                for name, table in Base.metadata.tables.items()
+            }
+
+    before = state()
+    result = ask(api, scope(api, group))
+    after = state()
+    allowed = {sessions.name, versions.name}
+    if group:
+        allowed.add(events.name)
+    for name, rows in before.items():
+        assert rows <= after[name], name
+        if name not in allowed:
+            assert rows == after[name], name
+    added = len(result["summary"]["options"])
+    assert added > 0
+    assert len(after[versions.name] - before[versions.name]) == added
+    assert len(after[events.name] - before[events.name]) == int(group)
+    assert after[sessions.name] - before[sessions.name]
+
+
+def test_assisted_rate_window(api: Client) -> None:
+    schedule_setup(api)
+    for _ in range(6):
+        draft = ask(api, scope(api))["receipt"]
+        decide(api, draft, "reject")
+    ask(api, scope(api), 429)
+    assert not api.read("agent/recent-drafts")["drafts"]
+
+
+def test_assisted_january_demo(api: Client) -> None:
+    api.app.dependency_overrides[plan_clock] = lambda: fixed
+    path = task(api, 90)
+    change(
+        api,
+        path,
+        title="Laboratory",
+        deadline=dict(day="2027-01-11", clock="15:00", zone="UTC"),
+    )
+    window = dict(
+        sleep,
+        weekday=0,
+        kind="available",
+        local_start="09:00",
+        local_end="15:00",
+        ends_next_day=False,
+    )
+    api.send_data(
+        "availability", dict(revision=api.read("revision"), rules=[window]), "PUT", 200
+    )
+    base = generate_plan(api)
+    assert base["sessions"]
+    decide(api, base)
+    api.app.dependency_overrides[plan_clock] = lambda: fixed + timedelta(hours=3)
+    for action in ("reject", "apply"):
+        key, data = scope(api, True)
+        data["call"]["args"]["reason"] = "missed"
+        scope_request = {k: data[k] for k in ("revision", "base_id", "call")}
+        exact = api.send_data(
+            "agent/proposal-scope", scope_request, key=key, status=200
+        )
+        r = ask(api, (key, exact))
+        assert r["summary"]["known"] == 90
+        assert r["summary"]["options"][0]["placed"] == 90
+        event = api.read("recovery/" + r["receipt"]["id"])
+        assert event["summary"]["actual"] == 0
+        option = event["options"][0]["id"]
+        payload = dict(digest=event["digest"])
+        if action == "apply":
+            payload["option_id"] = option
+        api.send_data("recovery/" + event["id"] + "/" + action, payload, status=200)
+        assert api.read("schedules/current")["id"] == (
+            base["id"] if action == "reject" else option
+        )
+        assert api.read(path)["actual_minutes"] == 0
+
+
+def test_assisted_malformed_projection(
+    api: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pydantic import ValidationError
+
+    schedule_setup(api)
+    op = scope(api)
+
+    def hostile(*args: Any, **kwargs: Any) -> Row:
+        return {
+            "strategy": "approve",
+            "reserved": 0,
+            "placed": 0,
+            "unallocated": 0,
+            "activation": True,
+        }
+
+    monkeypatch.setattr(proposals, "option", hostile)
+    with pytest.raises(ValidationError):
+        ask(api, op)
+    assert not api.read("agent/recent-drafts")["drafts"]
+    assert check_status(api, op)["outcome"] == "unknown"
+
+
+def test_pending_scope_capacity_and_expiration(monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi import HTTPException
+
+    from app.services import proposal_limits as limits
+
+    monkeypatch.setattr(limits, "pending", {})
+    monkeypatch.setattr(limits, "monotonic", lambda: 1.0)
+    owner, session, key = uuid4(), uuid4(), uuid4()
+    for _ in range(63):
+        limits.prepare(uuid4(), uuid4(), uuid4(), "context")
+    limits.prepare(owner, key, session, "first")
+    limits.prepare(owner, key, session, "replacement")
+    assert len(limits.pending) == 64
+    with pytest.raises(HTTPException) as full:
+        limits.prepare(uuid4(), key, session, "first")
+    assert full.value.status_code == 429
+    for grant, signature in [(uuid4(), "replacement"), (session, "first")]:
+        with pytest.raises(HTTPException) as denied:
+            limits.consume(owner, key, grant, signature)
+        assert denied.value.status_code == 409
+    assert limits.consume(owner, key, session, "replacement") == 61.0
+    with pytest.raises(HTTPException):
+        limits.consume(owner, key, session, "replacement")
+    monkeypatch.setattr(limits, "monotonic", lambda: 61.0)
+    limits.prepare(owner, key, session, "fresh")
+    assert set(limits.pending) == {owner}
+
+
+def test_manual_and_scripted_share_slots(api: Client) -> None:
+    from app.services import proposal_limits as limits
+
+    schedule_setup(api)
+    op = scope(api)
+    with limits.worker(uuid4(), uuid4()), limits.worker(uuid4(), uuid4(), True):
+        ask(api, op, 429)
+        api.send_data("schedules/generate", {"days": 1}, status=429)
+        assert not api.read("agent/recent-drafts")["drafts"]
+    ask(api, op, 409)
+    assert ask(api, scope(api))["outcome"] == "committed"
+    assert not limits.workers
+
+
+def test_proposal_body_boundary(api: Client) -> None:
+    for size, expected in ((4096, 422), (4097, 413)):
+        response = api.post(
+            "agent/proposal-scope",
+            content=b"{}".ljust(size),
+            headers={
+                "Content-Type": "application/json",
+                "Idempotency-Key": str(uuid4()),
+            },
+        )
+        assert response.status_code == expected
+
+
+def test_inflight_status_during_calculation(
+    api: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.scheduling.engine import generate
+    from app.scheduling.model import Proposal, Snapshot
+
+    schedule_setup(api)
+    op = scope(api)
+
+    def inspect(s: Snapshot) -> Proposal:
+        assert check_status(api, op)["outcome"] == "in_flight"
+        assert check_status(api, op, True)["outcome"] == "unknown"
+        return generate(s)
+
+    monkeypatch.setattr(proposals, "generate", inspect)
+    assert ask(api, op)["outcome"] == "committed"
+    assert check_status(api, op)["outcome"] == "committed"

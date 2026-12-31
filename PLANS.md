@@ -124,7 +124,7 @@ Earlier checks passed with a clean install from both lockfiles, eight Pytest tes
 
 **Approved Phase 8B exception.** In addition to the unchanged 8A reads, allow only local synthetic scripted Gemini calls to `generate_schedule` and `generate_recovery_plan` following separate authenticated student intent for that exact draft. Only owner-bound draft versions, associated sessions, recovery events and reconciliation reads are authorized. Decisions and progress remain student-only. Require replay, rollback and restart verification on schema 0008 before UI work. Phase 7B stays deferred and 7C pending. Final Phase 8 acceptance requires completed Phase 7.
 
-**8B engineering review** — [Implementation, limits, evidence and walkthrough](docs/phase-8b.md). The schema checkpoint passed before UI work. The scripted tools are implemented for review. Personal verification and explicit merge authorization are pending. Keep subsequent work on hold.
+**8B engineering review** — [Implementation, limits, evidence and walkthrough](docs/phase-8b.md). The schema checkpoint passed before UI work. The scripted tools are implemented for review. Personal review accepted (22/22). The maximum recovery trace remains inconclusive and two additional tooling advisories require review. Engineering acceptance and merge authorization are pending. Keep subsequent work on hold.
 
 **Depends on** Phase 7 for final acceptance. The owner accepted [Phase 8A](docs/phase-8a.md#owner-acceptance), complete on merge of [PR #13](https://github.com/BirGeb23/SemesterFlow-AI/pull/13). Final Phase 8 acceptance is pending.
 

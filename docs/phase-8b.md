@@ -2,6 +2,18 @@
 
 Engineering review only. The owner accepted 8A through PR #13. The starting branch matched main at `47d781736c7baa236272abd1914aa1e524169a2f`, with [hosted A and B](https://github.com/BirGeb23/SemesterFlow-AI/actions/runs/52674420031) green. The limited exception was recorded in `34d8941` before implementation. No dependency, schema, deployment, provider or calendar changes.
 
+## Owner acceptance of the personal review
+
+The owner formally accepted all three scenarios on the application reviewed at `aa7c796`. **22/22 passed, zero failed, zero pending.** These are owner observations, separate from the 391 automated executions. Repeat only if a material application change invalidates them.
+
+| Scenario | Result | Checks confirmed by the owner |
+| --- | --- | --- |
+| Schedule proposal | 8/8 | Created Laboratory with 90 minutes, configured availability before the deadline, checked scope and created a draft, saw 90 known minutes, saw no automatic progress, saw no automatic activation, recovered it after reload using Find recent drafts, activated manually. |
+| Academic Recovery Mode | 8/8 | Removed morning availability, selected Availability changed, checked scope and generated alternatives, saw the original remain active, confirmed 90 minutes remaining, rejected without replacement, regenerated and approved one option, verified that option after reload. |
+| Unknown workload and partial approval | 6/6 | Created Reading without an estimate, requested a draft, saw unknown workload, saw unresolved work, verified acknowledgement was required, rejected without changing the active plan. |
+
+Engineering closure and merge require separate approval. The seven tools and all application code remain unchanged.
+
 ## Try it locally
 
 Use the [local services](../README.md) with a single API process. Open [registration](http://localhost:3000/register). Use a new synthetic account such as `draft-review-821@example.test` with a unique local password. Set UTC, 240 minutes daily, session lengths 25 / 50 / 90 minutes and a 10-minute break. The normal app uses the real clock.
@@ -85,7 +97,24 @@ A fragmented stress seed with one-minute windows hit the existing scheduler's co
 
 Separate historical harnesses ran with unchanged limits. Across six cells the maxima were 23.53 ms for scheduling, 3.81 ms for validation, 0.458 ms for risk and 49.01 ms for recovery. The 30-trial offline syllabus preview and confirmation p95 values were 29.49 and 54.53 ms.
 
+## Focused memory follow-up
+
+One paired pass used the existing PostgreSQL test fixture `dataset(100, 14, True)` with 128 rules, 512 commitments and 512 reservations. Both operations used the same synthetic owner, fixed clock, active base and missed reason with distinct keys and scopes. A transparent observer retained comparison inputs and outputs. The test client uses fixture identity. Scope preparation, garbage collection, table snapshots, status and deliberate rejection were outside the measured POST. The ordinary application timeouts and transaction checks remained enabled.
+
+| Intent POST | Duration | Outcome | Table changes before any student decision |
+| --- | ---: | --- | --- |
+| Untraced control | 479.213 ms | HTTP 200, confirmed by status, then rejected separately | One event, one draft and 104 sessions added. All pre-existing rows preserved. |
+| One-frame Python tracemalloc, immediately before request through response | 5967.655 ms | HTTP 409, rolled back | No changes in any mapped table. |
+
+The snapshot, prior sessions, risk input and full deterministic choices compared equal. Tracing took about 12.45 times as long in this pair. The peak was 5,748,687 bytes (5.48 MiB) through rollback, with 743,307 bytes still traced at return. No excessive allocation was observed. The successful persistence and response path was not fully traced. Python tracing excludes native and PostgreSQL memory. The two earlier timeouts and 10,666.6 KiB segmented sum above remain separate evidence.
+
+Recommend a conditional exception for isolated synthetic offline review only. Keep the 32 MiB criterion open pending a successful full trace on equivalent inputs with unchanged limits before broader use. The owner has not approved an exception. The focused backend regression passed 52 cases. The original automated totals stand without adding reruns.
+
 ## Security and scope
+
+**Follow-up audit blocks merge.** The previous results below apply to the original review. The unchanged CLI lock now reports two additional glob advisories affecting direct 14.0.9 and nested 10.5.0 under archiver-utils and exegesis. [GHSA-ph72-6qx5-m2gq](https://github.com/advisories/GHSA-ph72-6qx5-m2gq) concerns incorrect child filtering (moderate, patched in 15.0.5). [GHSA-w4g8-mp59-hhc3](https://github.com/advisories/GHSA-w4g8-mp59-hhc3) concerns ignored directory traversal (low, patched in 15.0.14). Neither fix fits the locked major ranges. No affected file-selection workflow was identified in local synthetic Auth use. Fresh production tree and 15 trace checks excluded the tooling. Frontend and backend audits remain clean. The original exception cannot cover these additional IDs. Keep the audit guard unchanged and require separate remediation or risk review before merge.
+
+### Original audit
 
 The frontend lockfile audit was clean. The backend audit found no known vulnerabilities in 65 packages. The isolated Firebase CLI 16.0.1 tree retained seven moderate entries from three previously accepted advisories. Glob 10.5.0 has GHSA-3g3m-2fjr-6pw4. Minimatch 9.0.9 has GHSA-c859-jr93-m5j4 and GHSA-g3hv-75wg-m249. No new exposure was identified. Preserve [the conditional restrictions](phase-2-security.md), loopback Auth Emulator only, synthetic inputs and no deployment or use with untrusted file trees. The production npm tree and 15 fresh Next build traces excluded firebase-tools, glob, minimatch and tar. No dependency or lockfile changes. No provider transport, external model requests or expenditure.
 
@@ -121,9 +150,9 @@ python3 tools/audit.py
 | Frontend | 37 passed including seven additional tests. Production build, ESLint, Prettier and TypeScript passed. Ruff lint and format and mypy passed. |
 | Browser and HTTP | All 53 journeys passed twice. No retries, skips, flakes, failures or runner errors. Total local test executions were 248 + 37 + 106 = 391, excluding benchmarks, focused reruns and hosted checks. |
 | Local performance | Warm latency, status, contention and busy-response limits passed. The full maximum recovery memory trace remains incomplete. See segmented measurements above. |
-| Security | Existing conditional CLI allowance only. No new findings in lockfile audits or changed-path credential pattern scan. No claim of production readiness. |
+| Security | Blocked by two new tooling advisories. No runtime dependency changes. |
 | CI | Only hosted quality and database jobs enabled. Check the PR for current results. No hosted browser job. |
-| Owner review and acceptance | Pending. Resolve the memory evidence question and review the personal scenarios before considering a merge. No later phase authorized. |
+| Owner review and acceptance | Personal review accepted 22/22. Engineering and merge pending memory and security decisions. No later phase authorized. |
 
 The browser suite tests revision and base changes before submission. Backend fault injection tests changes during calculation. The recovery and risk regressions supplement the narrow-screen check. That journey directly asserts a preserved lock, keyboard use, unknown work and partial acknowledgement. It does not separately assert every protected-time rule or the heuristic-gap wording. A duplicate HTTP submission exercises concurrency independently of the component's click guard.
 
